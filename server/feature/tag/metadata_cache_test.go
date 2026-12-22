@@ -69,10 +69,7 @@ func TestMetadataCachePersistsFacetsAndUsesCurrentOwnerData(t *testing.T) {
 	if err != nil || len(options.Genres) != 1 || options.Genres[0].Count != 1 || provider.calls.Load() != 1 {
 		t.Fatalf("first scan: options=%+v err=%v calls=%d", options, err, provider.calls.Load())
 	}
-	if provider.params[0] != "" {
-		t.Fatal("genre scan must not request keywords or credits")
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "movie-10-basic.json"))
+	data, err := os.ReadFile(filepath.Join(dir, "movie-10-all.json"))
 	if err != nil || strings.Contains(strings.ToLower(string(data)), "watched") || strings.Contains(string(data), "Private owner title") {
 		t.Fatalf("cache must contain only provider facets: %s, err=%v", data, err)
 	}
@@ -91,13 +88,13 @@ func TestMetadataCachePersistsFacetsAndUsesCurrentOwnerData(t *testing.T) {
 		t.Fatal("warm cache must exclude newly tagged items")
 	}
 	third := NewService(db, nil, provider, dir)
-	third.now = func() time.Time { return time.Now().Add(25 * time.Hour) }
-	if _, err := third.getSuggestionOptions(owner.ID, tag.ID, suggestionKindGenre); err != nil || provider.calls.Load() != 2 {
-		t.Fatal("expired disk cache must fetch fresh facets")
+	third.now = func() time.Time { return time.Now().Add(365 * 24 * time.Hour) }
+	if _, err := third.getSuggestionOptions(owner.ID, tag.ID, suggestionKindGenre); err != nil || provider.calls.Load() != 1 {
+		t.Fatal("old disk cache must be served without waiting for TMDB")
 	}
 }
 
-func TestSuggestionCategoriesFetchOnlyRequiredMetadata(t *testing.T) {
+func TestSuggestionCategoriesShareOneLookup(t *testing.T) {
 	db := testutil.SetupDB(t)
 	owner := entity.User{Username: "owner", Password: "password"}
 	mustSave(t, db.Create(&owner).Error)
@@ -122,10 +119,10 @@ func TestSuggestionCategoriesFetchOnlyRequiredMetadata(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if strings.Join(provider.params, "|") != "|keywords|credits" {
-		t.Fatalf("expected one shared basic lookup plus keyword/credit lookups: %v", provider.params)
+	if strings.Join(provider.params, "|") != "keywords,credits" {
+		t.Fatalf("expected one lookup shared by all categories: %v", provider.params)
 	}
-	if metadataParams("composers", entity.SHOW)["append_to_response"] != "aggregate_credits" {
+	if metadataParams(entity.SHOW)["append_to_response"] != "keywords,aggregate_credits" {
 		t.Fatal("show composers require aggregate credits")
 	}
 }
@@ -136,10 +133,11 @@ func TestMetadataCacheCoalescesRequestsAndRetriesFailures(t *testing.T) {
 		service := NewService(nil, nil, provider)
 		content := entity.Content{TmdbID: 10, Type: entity.MOVIE}
 		item := entity.Watched{Content: &content}
+		other := entity.Watched{Content: &entity.Content{TmdbID: 11, Type: entity.MOVIE}}
 		var callers sync.WaitGroup
 		for range 20 {
 			callers.Go(func() {
-				if _, err := service.cachedContentMetadata(item, "basic"); err != nil {
+				if _, err := service.cachedContentMetadata(item); err != nil {
 					t.Error(err)
 				}
 			})
@@ -149,12 +147,52 @@ func TestMetadataCacheCoalescesRequestsAndRetriesFailures(t *testing.T) {
 			t.Fatalf("concurrent scans fetched the same metadata %d times", provider.calls.Load())
 		}
 		provider.fail.Store(true)
-		if _, err := service.cachedContentMetadata(item, "keywords"); err == nil {
-			t.Fatal("expected failed keyword lookup")
+		if _, err := service.cachedContentMetadata(other); err == nil {
+			t.Fatal("expected failed lookup")
 		}
 		provider.fail.Store(false)
-		if _, err := service.cachedContentMetadata(item, "keywords"); err != nil || provider.calls.Load() != 3 {
+		if _, err := service.cachedContentMetadata(other); err != nil || provider.calls.Load() != 3 {
 			t.Fatal("failed lookups must be retried")
 		}
 	})
+}
+
+func TestRefreshMetadataUpdatesOnlyMissingAndOldEntries(t *testing.T) {
+	db := testutil.SetupDB(t)
+	owner := entity.User{Username: "owner", Password: "password"}
+	mustSave(t, db.Create(&owner).Error)
+	listed := entity.Content{TmdbID: 10, Type: entity.MOVIE, Title: "Listed"}
+	unlisted := entity.Content{TmdbID: 11, Type: entity.MOVIE, Title: "Unlisted"}
+	mustSave(t, db.Create(&listed).Error)
+	mustSave(t, db.Create(&unlisted).Error)
+	mustSave(t, db.Create(&entity.Watched{UserID: owner.ID, ContentID: &listed.ID, Status: entity.FINISHED}).Error)
+
+	provider := &cacheTMDB{}
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, "movie-10-basic.json")
+	mustSave(t, os.WriteFile(legacy, []byte("{}"), 0600))
+	refresh := func(age time.Duration, wantCalls int32) *Service {
+		t.Helper()
+		service := NewService(db, nil, provider, dir)
+		service.now = func() time.Time { return time.Now().Add(age) }
+		service.RefreshMetadata()
+		if calls := provider.calls.Load(); calls != wantCalls {
+			t.Fatalf("refresh after %s: got %d lookups, want %d", age, calls, wantCalls)
+		}
+		return service
+	}
+	refresh(0, 1)
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("legacy cache file was not removed: %v", err)
+	}
+	refresh(24*time.Hour, 1)
+	provider.fail.Store(true)
+	service := refresh(metadataRefreshAfter+time.Hour, 2)
+	metadata, err := service.cachedContentMetadata(entity.Watched{Content: &listed})
+	if err != nil || len(metadata.Genres) != 1 || provider.calls.Load() != 2 {
+		t.Fatalf("failed refresh must keep the old entry: %+v err=%v", metadata, err)
+	}
+	provider.fail.Store(false)
+	refresh(metadataRefreshAfter+time.Hour, 3)
+	refresh(metadataRefreshAfter+2*time.Hour, 3)
 }

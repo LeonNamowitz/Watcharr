@@ -363,6 +363,13 @@ func main() {
 			},
 			DefDur: 24 * time.Hour,
 		},
+		"Refresh Tag Suggestions": {
+			Desc: "Update cached genres, keywords, composers, etc used by the tag bulk editor.",
+			F: func() {
+				tagService.RefreshMetadata()
+			},
+			DefDur: 24 * time.Hour,
+		},
 		"Optimize Database": {
 			F: func() {
 				database.TaskOptimize(db)
@@ -380,6 +387,9 @@ func main() {
 	})
 	// Start task scheduler.
 	go taskl.Start(cfg, db)
+	// Tasks first run after their full duration has passed, which is never when
+	// the server is restarted daily, so also refresh on startup.
+	go tagService.RefreshMetadata()
 
 	// Watcharr doesn't currently need to get ClientIP for requests, so
 	// disabling this feature for getting ClientIP through proxies to protect

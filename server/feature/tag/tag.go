@@ -3,9 +3,9 @@ package tag
 import (
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
-	gocache "github.com/robfig/go-cache"
 	"github.com/sbondCo/Watcharr/database/dbmodel"
 	"github.com/sbondCo/Watcharr/database/entity"
 	"github.com/sbondCo/Watcharr/domain"
@@ -33,9 +33,11 @@ type Service struct {
 	watchedProvider  WatchedProvider
 	tmdb             TMDBProvider
 	now              func() time.Time
-	metadataCache    *gocache.Cache
+	metadataCache    sync.Map
 	metadataCacheDir string
 	metadataRequests singleflight.Group
+	// Held while RefreshMetadata is running.
+	metadataRefreshing sync.Mutex
 }
 
 func NewService(
@@ -49,7 +51,6 @@ func NewService(
 		watchedProvider: watchedProvider,
 		tmdb:            tmdbProvider,
 		now:             time.Now,
-		metadataCache:   gocache.New(metadataCacheTTL, 0),
 	}
 	if len(metadataCacheDir) > 0 {
 		s.metadataCacheDir = metadataCacheDir[0]

@@ -106,7 +106,7 @@ func watchedName(w *entity.Watched) string {
 	return ""
 }
 
-func (s *Service) scanContentMetadata(watched []entity.Watched, kind suggestionKind) ([]contentMetadata, []domain.TagCandidate, error) {
+func (s *Service) scanContentMetadata(watched []entity.Watched) ([]contentMetadata, []domain.TagCandidate, error) {
 	eligible := make([]entity.Watched, 0, len(watched))
 	for _, item := range watched {
 		if item.Content != nil {
@@ -134,7 +134,7 @@ func (s *Service) scanContentMetadata(watched []entity.Watched, kind suggestionK
 		go func() {
 			defer workers.Done()
 			for item := range jobs {
-				metadata, err := s.cachedContentMetadata(item, metadataProfile(kind))
+				metadata, err := s.cachedContentMetadata(item)
 				results <- scanResult{item: item, metadata: metadata, err: err}
 			}
 		}()
@@ -183,15 +183,15 @@ func skippedTagCandidates(watched []entity.Watched) []domain.TagCandidate {
 	return items
 }
 
-func (s *Service) fetchContentMetadata(item entity.Watched, profile string) (contentMetadata, error) {
-	id := strconv.Itoa(item.Content.TmdbID)
-	params := metadataParams(profile, item.Content.Type)
+func (s *Service) fetchContentMetadata(content *entity.Content) (contentMetadata, error) {
+	id := strconv.Itoa(content.TmdbID)
+	params := metadataParams(content.Type)
 	var genres []domain.TagSuggestionOption
 	var keywords []domain.TagSuggestionOption
 	var composers []domain.TagSuggestionOption
 	var originalLanguage string
 	var collection *domain.TagSuggestionOption
-	switch item.Content.Type {
+	switch content.Type {
 	case entity.MOVIE:
 		details, err := s.tmdb.MovieDetails(tmdb.MovieDetailsOptions{
 			ID:             id,
@@ -227,9 +227,7 @@ func (s *Service) fetchContentMetadata(item entity.Watched, profile string) (con
 	default:
 		return contentMetadata{}, errors.New("unsupported content type")
 	}
-	media := domain.NewMediaFromWatched(&item, ptr(domain.NewWatchedDtoForLists(&item)))
 	return contentMetadata{
-		media:            media,
 		Genres:           genres,
 		Keywords:         keywords,
 		Composers:        composers,
@@ -301,8 +299,8 @@ func (s *Service) getSuggestionOptions(userID uint, tagID uint, kind suggestionK
 	var metadata []contentMetadata
 	var skippedItems []domain.TagCandidate
 	var metadataErr error
-	if metadataProfile(kind) != "local" {
-		metadata, skippedItems, metadataErr = s.scanContentMetadata(watched, kind)
+	if needsContentMetadata(kind) {
+		metadata, skippedItems, metadataErr = s.scanContentMetadata(watched)
 	}
 	response := domain.TagSuggestionOptionsResponse{
 		Genres:         []domain.TagSuggestionOption{},
@@ -548,7 +546,7 @@ func (s *Service) GetCandidates(
 			}
 		}
 	case suggestionKindGenre, suggestionKindKeyword, suggestionKindComposer, suggestionKindLanguage, suggestionKindCollection:
-		metadata, skippedItems, err := s.scanContentMetadata(watched, kind)
+		metadata, skippedItems, err := s.scanContentMetadata(watched)
 		if err != nil && len(skippedItems) == 0 {
 			return domain.TagCandidatesResponse{}, err
 		}
