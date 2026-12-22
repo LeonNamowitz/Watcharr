@@ -398,6 +398,12 @@ func main() {
 	// the server is restarted daily, so also refresh on startup.
 	go tagService.RefreshMetadata()
 	go statsService.RefreshMetadata()
+	go func() {
+		// In order, so the cleanup can't remove a new poster before its game
+		// references it, and posters that were just replaced are removed too.
+		gameService.RefreshPosters()
+		image.CleanupImages(db)
+	}()
 
 	// Watcharr doesn't currently need to get ClientIP for requests, so
 	// disabling this feature for getting ClientIP through proxies to protect
