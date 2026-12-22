@@ -28,8 +28,10 @@ export const baseURL: string = ((): string => {
 		// untested fallbacks anyways.
 		if (MODE === "development") {
 			if (browser) {
-				// FIX Don't forget to add :3080 again before building!!!
-				return `${location.protocol}//${location.hostname}/api`;
+				// Set `VITE_DEV_API_PORT` in `.env.local` to override the port. Leave
+				// it empty to use no port (eg. when behind a reverse proxy).
+				const port = import.meta.env.VITE_DEV_API_PORT ?? "3080";
+				return `${location.protocol}//${location.hostname}${port ? `:${port}` : ""}/api`;
 			}
 			return "http://127.0.0.1:3080/api";
 		}
