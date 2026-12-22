@@ -356,6 +356,13 @@ func main() {
 			},
 			DefDur: 24 * time.Hour,
 		},
+		"Refresh Game Posters": {
+			Desc: "Update game covers that changed on IGDB or are missing locally.",
+			F: func() {
+				gameService.RefreshPosters()
+			},
+			DefDur: 24 * time.Hour,
+		},
 		"Optimize Database": {
 			F: func() {
 				database.TaskOptimize(db)

@@ -437,6 +437,42 @@ func (i *IGDB) GameDetails(id string) (GameDetailsResponse, error) {
 	return GameDetailsResponse{}, errors.New("no game details recieved")
 }
 
+// GameCovers returns the current cover image id for each game that has one.
+// Not cached, since it's used to find out if our saved covers are outdated.
+// Covers from successful batches are returned even if another batch fails.
+func (i *IGDB) GameCovers(ids []int) (map[int]string, error) {
+	// Max results IGDB allows per request.
+	const batchSize = 500
+	covers := make(map[int]string, len(ids))
+	var failures []error
+	for start := 0; start < len(ids); start += batchSize {
+		batch := ids[start:min(start+batchSize, len(ids))]
+		values := make([]string, 0, len(batch))
+		for _, id := range batch {
+			values = append(values, strconv.Itoa(id))
+		}
+		var resp []GameSearchResponseResult
+		err := i.req(
+			igdbHost,
+			"/games",
+			map[string]string{},
+			"fields cover.image_id; where id = ("+strings.Join(values, ",")+
+				"); limit "+strconv.Itoa(batchSize)+";",
+			&resp,
+		)
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		for _, g := range resp {
+			if g.Cover.ImageID != "" {
+				covers[g.ID] = g.Cover.ImageID
+			}
+		}
+	}
+	return covers, errors.Join(failures...)
+}
+
 // Basic game details for when we are using them only to update our cache.
 // In these cases, it's a waste to ask for everything, when we don't need it.
 func (i *IGDB) GameDetailsBasic(id string) (GameDetailsBasicResponse, error) {

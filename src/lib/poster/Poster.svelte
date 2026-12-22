@@ -89,8 +89,11 @@
 	let posterActive = $state(false);
 	// If mouse in on poster. Added to fix #656.
 	let mouseOverPoster = $state(false);
-	// If the image is loaded or failed. -1 = fail, 0 = false, 1 = true
-	let posterImgLoaded = $state(0);
+	// Image results are stored by url, so they can't stick around when this
+	// component is reused for different media (eg after sorting or filtering).
+	let loadedPoster: string | undefined = $state();
+	let failedPoster: string | undefined = $state();
+	let failedLocalPoster: string | undefined = $state();
 
 	let containerEl: HTMLDivElement | undefined = $state();
 	let bhCanvas: HTMLCanvasElement | undefined = $state();
@@ -131,32 +134,43 @@
 			type,
 		};
 	});
-	const poster = $derived.by(() => {
+	const localPoster = $derived.by(() => {
 		if (media.poster?.path) {
 			return `${baseURL}/${media.poster.path}`;
 		}
-
-		// Logic below uses `extPosterPath`, so check here first.
-		// If it doesn't exist, return undefined.
+		if (
+			watched &&
+			media.extPosterPath &&
+			(media.type == MediaTypeE.tmdbMovie || media.type == MediaTypeE.tmdbShow)
+		) {
+			// Content on the watched list usually has a local cached image, but
+			// not if TMDB changed the poster since we cached it.
+			return `${baseURL}/img${media.extPosterPath}`;
+		}
+	});
+	const remotePoster = $derived.by(() => {
 		if (!media.extPosterPath) {
 			return;
 		}
-
 		if (
 			media.type == MediaTypeE.tmdbMovie ||
 			media.type == MediaTypeE.tmdbShow
 		) {
-			if (watched) {
-				// For now, if the content is on watched list, we can assume we have a local
-				// cached image. Could be improved, since we could have a cached image for
-				// show not on someone elses watched list.
-				return `${baseURL}/img${media.extPosterPath}`;
-			} else {
-				return `https://image.tmdb.org/t/p/w500${media.extPosterPath}`;
-			}
+			return `https://image.tmdb.org/t/p/w500${media.extPosterPath}`;
 		} else if (media.type == MediaTypeE.igdbGame) {
 			return `https://images.igdb.com/igdb/image/upload/t_cover_big/${media.extPosterPath}.jpg`;
 		}
+	});
+	const poster = $derived(
+		localPoster && localPoster !== failedLocalPoster
+			? localPoster
+			: (remotePoster ?? localPoster),
+	);
+	// If the image is loaded or failed. -1 = fail, 0 = false, 1 = true
+	const posterImgLoaded = $derived.by(() => {
+		if (poster === loadedPoster) return 1;
+		if (poster === failedPoster) return -1;
+		return 0;
 	});
 	const link = $derived.by(() => {
 		if (!meta?.id) return;
@@ -311,13 +325,18 @@
 				containerEl.classList.add("fluid-size");
 			}
 		}
+	});
 
+	$effect(() => {
 		// Show blurhash if we can
 		if (media.poster?.path && media.poster?.blurHash && bhCanvas) {
-			const pixels = decode(media.poster.blurHash, 170, 256);
+			// Decoding is slow and blocks the page, so keep the canvas tiny and let
+			// css scale it up. It's a blur, so the lost detail isn't visible.
+			const { width, height } = bhCanvas;
+			const pixels = decode(media.poster.blurHash, width, height);
 			const ctx = bhCanvas.getContext("2d");
 			if (ctx) {
-				const imageData = ctx.createImageData(170, 256);
+				const imageData = ctx.createImageData(width, height);
 				imageData.data.set(pixels);
 				ctx.putImageData(imageData, 0, 0);
 			}
@@ -369,11 +388,7 @@
 				<!-- We only show the loader (or blurhash) while the image
 				  is still loading. -->
 				{#if media?.poster?.blurHash}
-					<canvas
-						width="170"
-						height="256"
-						bind:this={bhCanvas}
-						class="img-loader"
+					<canvas width="34" height="51" bind:this={bhCanvas} class="img-loader"
 					></canvas>
 				{:else}
 					<div class="img-loader"></div>
@@ -384,10 +399,14 @@
 				src={poster}
 				alt=""
 				onload={() => {
-					posterImgLoaded = 1;
+					loadedPoster = poster;
 				}}
 				onerror={() => {
-					posterImgLoaded = -1;
+					if (poster === localPoster && remotePoster) {
+						failedLocalPoster = localPoster;
+					} else {
+						failedPoster = poster;
+					}
 				}}
 			/>
 		{/if}

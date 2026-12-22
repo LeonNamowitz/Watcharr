@@ -3,8 +3,12 @@ package game
 import (
 	"errors"
 	"log/slog"
+	"os"
+	"path"
 	"strconv"
+	"time"
 
+	"github.com/sbondCo/Watcharr/config"
 	"github.com/sbondCo/Watcharr/database/entity"
 	"github.com/sbondCo/Watcharr/image"
 	"github.com/sbondCo/Watcharr/media/igdb"
@@ -24,6 +28,23 @@ func NewService(db *gorm.DB, igdb *igdb.IGDB) *Service {
 	}
 }
 
+// Download a game cover and save it to our images.
+func (s *Service) cacheCover(coverID string) (entity.Image, error) {
+	return image.
+		NewSaver(
+			s.db,
+			"games",
+			image.ValidateOptions{
+				// To avoid losing quality, we want to keep png format
+				// for our game posters.
+				ToFormat: image.ValidateAllowedFormatPNG,
+			},
+		).
+		DownloadAndInsertFromUrl(
+			"https://images.igdb.com/igdb/image/upload/t_cover_big/" +
+				coverID + ".png")
+}
+
 // Cache(save) game to our table
 func (s *Service) saveGame(c *entity.Game, onlyUpdate bool) error {
 	slog.Info("Saving game to db", "id", c.IgdbID, "name", c.Name)
@@ -32,19 +53,7 @@ func (s *Service) saveGame(c *entity.Game, onlyUpdate bool) error {
 		return errors.New("game missing id or title")
 	}
 	if c.CoverID != "" {
-		p, err := image.
-			NewSaver(
-				s.db,
-				"games",
-				image.ValidateOptions{
-					// To avoid losing quality, we want to keep png format
-					// for our game posters.
-					ToFormat: image.ValidateAllowedFormatPNG,
-				},
-			).
-			DownloadAndInsertFromUrl(
-				"https://images.igdb.com/igdb/image/upload/t_cover_big/" +
-					c.CoverID + ".png")
+		p, err := s.cacheCover(c.CoverID)
 		if err != nil {
 			slog.Error("saveGame: Failed to cache game cover.", "error", err)
 		} else {
@@ -131,6 +140,78 @@ func (s *Service) cacheGame(g igdb.GameDetailsBasicResponse, onlyUpdate bool) (e
 		return entity.Game{}, errors.New("failed to save game")
 	}
 	return c, nil
+}
+
+// RefreshPosters caches covers again for games whose cover was changed on IGDB,
+// or whose cached cover is missing. Old versions of the image cleanup task
+// removed covers that were still in use, leaving games without their image.
+func (s *Service) RefreshPosters() {
+	var games []entity.Game
+	if err := s.db.Preload("Poster").Find(&games).Error; err != nil {
+		slog.Error("RefreshPosters: Failed to get games.", "error", err)
+		return
+	}
+	ids := make([]int, 0, len(games))
+	for _, g := range games {
+		ids = append(ids, g.IgdbID)
+	}
+	// Covers that couldn't be fetched aren't in the map, for those we can still
+	// restore a missing image using the cover id we have saved.
+	covers, err := retry(func() (map[int]string, error) {
+		return s.igdb.GameCovers(ids)
+	})
+	if err != nil {
+		slog.Error("RefreshPosters: Failed to get current covers.", "error", err)
+	}
+	refreshed := 0
+	for _, g := range games {
+		coverID := g.CoverID
+		if current := covers[g.IgdbID]; current != "" {
+			coverID = current
+		}
+		if coverID == "" || (coverID == g.CoverID && posterExists(g.Poster)) {
+			continue
+		}
+		p, err := retry(func() (entity.Image, error) {
+			return s.cacheCover(coverID)
+		})
+		if err != nil {
+			// Leave the game as is, so it will be tried again on the next run.
+			slog.Error("RefreshPosters: Failed to cache cover.", "igdb_id", g.IgdbID, "error", err)
+			continue
+		}
+		if err := s.db.Model(&entity.Game{}).Where("id = ?", g.ID).Updates(map[string]any{
+			"cover_id":  coverID,
+			"poster_id": p.ID,
+		}).Error; err != nil {
+			slog.Error("RefreshPosters: Failed to update game.", "igdb_id", g.IgdbID, "error", err)
+			continue
+		}
+		refreshed++
+		// Don't hammer the image server.
+		time.Sleep(100 * time.Millisecond)
+	}
+	slog.Info("RefreshPosters: Finished.", "games", len(games), "refreshed", refreshed)
+}
+
+// Try up to 3 times, so a dropped connection doesn't fail the request.
+// Returns the result of the last try.
+func retry[T any](f func() (T, error)) (T, error) {
+	res, err := f()
+	for i := 1; err != nil && i < 3; i++ {
+		time.Sleep(time.Duration(i) * time.Second)
+		res, err = f()
+	}
+	return res, err
+}
+
+// If the image is in the db and its file is on disk.
+func posterExists(p *entity.Image) bool {
+	if p == nil {
+		return false
+	}
+	_, err := os.Stat(path.Join(config.DataPath, p.Path))
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 func (s *Service) GetOrCache(igdbID int) (entity.Game, error) {
