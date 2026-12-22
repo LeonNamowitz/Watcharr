@@ -26,6 +26,19 @@
 		leftAligned?: boolean;
 		detail?: (card: StatsMediaCard) => string;
 	} = $props();
+	function posterSrc(c: StatsMediaCard) {
+		if (c.type === "game")
+			return c.posterPath
+				? `${baseURL}/${c.posterPath}`
+				: `https://images.igdb.com/igdb/image/upload/t_cover_big/${c.coverId}.png`;
+		return `${baseURL}/img${c.posterPath}`;
+	}
+	// Local posters are 500px wide, too heavy for hundreds of tiny ones.
+	function thumbSrc(c: StatsMediaCard) {
+		return c.type === "game"
+			? posterSrc(c)
+			: `https://image.tmdb.org/t/p/w185${c.posterPath}`;
+	}
 	function href(c: StatsMediaCard) {
 		return owner
 			? resolve("/(public)/lists/[id]/[username]/[type]/[mediaId]", {
@@ -64,11 +77,12 @@
 						fluid
 						src={c.episodeNumber !== undefined
 							? `https://www.themoviedb.org/t/p/w780${imagePath}`
-							: c.type === "game"
-								? c.posterPath
-									? `${baseURL}/${c.posterPath}`
-									: `https://images.igdb.com/igdb/image/upload/t_cover_big/${c.coverId}.png`
-								: `${baseURL}/img${imagePath}`}
+							: tiny
+								? thumbSrc(c)
+								: posterSrc(c)}
+						fallback={tiny && c.episodeNumber === undefined
+							? posterSrc(c)
+							: undefined}
 						alt={tiny ? c.title : ""}
 						loading="lazy"
 					/>{:else}<span>{c.title}</span>{/if}

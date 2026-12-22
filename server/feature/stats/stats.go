@@ -46,10 +46,12 @@ type Service struct {
 	db   *gorm.DB
 	tmdb TMDBProvider
 	igdb IGDBProvider
+	// Only one RefreshMetadata at a time. A pointer since requests copy Service.
+	refreshing *sync.Mutex
 }
 
 func NewService(db *gorm.DB, provider TMDBProvider, games ...IGDBProvider) *Service {
-	s := &Service{db: db, tmdb: provider}
+	s := &Service{db: db, tmdb: provider, refreshing: &sync.Mutex{}}
 	if len(games) > 0 {
 		s.igdb = games[0]
 	}

@@ -370,6 +370,13 @@ func main() {
 			},
 			DefDur: 24 * time.Hour,
 		},
+		"Refresh Stats Metadata": {
+			Desc: "Update cached TMDB details used by the stats pages.",
+			F: func() {
+				statsService.RefreshMetadata()
+			},
+			DefDur: 24 * time.Hour,
+		},
 		"Optimize Database": {
 			F: func() {
 				database.TaskOptimize(db)
@@ -390,6 +397,7 @@ func main() {
 	// Tasks first run after their full duration has passed, which is never when
 	// the server is restarted daily, so also refresh on startup.
 	go tagService.RefreshMetadata()
+	go statsService.RefreshMetadata()
 
 	// Watcharr doesn't currently need to get ClientIP for requests, so
 	// disabling this feature for getting ClientIP through proxies to protect

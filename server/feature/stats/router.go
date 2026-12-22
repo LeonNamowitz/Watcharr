@@ -1,8 +1,12 @@
 package stats
 
 import (
+	"compress/gzip"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -85,7 +89,28 @@ func (r *Router) respond(c *gin.Context, id uint, hideReviews bool) {
 		return
 	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, data)
+	respondCompressed(c, data)
+}
+
+// Lifetime stats repeat the same titles in many sections, which adds up to
+// several megabytes of JSON but compresses very well.
+func respondCompressed(c *gin.Context, data any) {
+	c.Header("Vary", "Accept-Encoding")
+	if !strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
+		c.JSON(http.StatusOK, data)
+		return
+	}
+	c.Header("Content-Encoding", "gzip")
+	c.Header("Content-Type", "application/json; charset=utf-8")
+	c.Status(http.StatusOK)
+	writer := gzip.NewWriter(c.Writer)
+	if err := json.NewEncoder(writer).Encode(data); err != nil {
+		slog.Debug("Stats: failed writing response", "error", err)
+		return
+	}
+	if err := writer.Close(); err != nil {
+		slog.Debug("Stats: failed writing response", "error", err)
+	}
 }
 func queryFromContext(c *gin.Context) (Query, error) {
 	q := Query{Scope: ScopeYear, Year: time.Now().UTC().Year(), Media: c.DefaultQuery("media", "movie")}

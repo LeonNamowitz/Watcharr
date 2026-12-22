@@ -1,15 +1,31 @@
 <script lang="ts">
 	interface Props {
 		src: string;
+		// Used if `src` fails to load.
+		fallback?: string;
 		alt?: string;
 		fluid?: boolean;
 		loading?: "eager" | "lazy";
 	}
 
-	let { src, alt = "", fluid = false, loading = "eager" }: Props = $props();
+	let {
+		src,
+		fallback,
+		alt = "",
+		fluid = false,
+		loading = "eager",
+	}: Props = $props();
+
+	let failedSrc = $state<string>();
 </script>
 
-<img {src} {alt} {loading} class:fluid />
+<img
+	src={fallback && failedSrc === src ? fallback : src}
+	{alt}
+	{loading}
+	class:fluid
+	onerror={() => (failedSrc = src)}
+/>
 
 <style lang="scss">
 	img.fluid {

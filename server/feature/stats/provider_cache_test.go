@@ -1,8 +1,11 @@
 package stats
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/sbondCo/Watcharr/database/entity"
 	"github.com/sbondCo/Watcharr/internal/testutil"
 	"github.com/sbondCo/Watcharr/media/tmdb"
@@ -142,7 +146,7 @@ func TestProviderCacheServesStaleWhileRefreshIsBlockedAndCoalesces(t *testing.T)
 		if _, err := first.MovieDetails(options); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(25 * time.Hour)
+		time.Sleep(providerFreshFor + time.Hour)
 		release := make(chan struct{})
 		provider := &persistedTMDB{fetch: func() (tmdb.MovieDetails, error) {
 			<-release
@@ -178,7 +182,7 @@ func TestProviderCacheFailureRetainsStaleAndDoesNotExtendRetention(t *testing.T)
 		if _, err := newTestCachedTMDBProvider(t, &persistedTMDB{}, dir).MovieDetails(opts); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(25 * time.Hour)
+		time.Sleep(providerFreshFor + time.Hour)
 		provider := &persistedTMDB{fetch: func() (tmdb.MovieDetails, error) { return tmdb.MovieDetails{}, errors.New("offline") }}
 		p := newTestCachedTMDBProvider(t, provider, dir)
 		for range 3 {
@@ -197,7 +201,7 @@ func TestProviderCacheFailureRetainsStaleAndDoesNotExtendRetention(t *testing.T)
 		if provider.calls.Load() != 2 {
 			t.Fatal("refresh couldn't retry after cooldown")
 		}
-		time.Sleep(7 * 24 * time.Hour)
+		time.Sleep(providerKeepFor)
 		if _, err := p.MovieDetails(opts); err == nil {
 			t.Fatal("metadata older than retention must be fetched or report failure")
 		}
@@ -299,6 +303,82 @@ func TestPersistedMetadataStillUsesCurrentOwnerStatsAndReviewPrivacy(t *testing.
 		contents, err := os.ReadFile(filepath.Join(dir, file.Name()))
 		if err != nil || strings.Contains(string(contents), owner.Username) || strings.Contains(string(contents), w.Thoughts) {
 			t.Fatal("owner data leaked into metadata cache")
+		}
+	}
+}
+
+func TestRefreshMetadataFillsCacheUsedByStats(t *testing.T) {
+	db := testutil.SetupDB(t)
+	owner := entity.User{Username: "refresh-owner", Password: "password"}
+	db.Create(&owner)
+	movie := entity.Content{TmdbID: 10, Title: "Film", Type: entity.MOVIE}
+	show := entity.Content{TmdbID: 10, Title: "Show", Type: entity.SHOW}
+	unlisted := entity.Content{TmdbID: 11, Title: "Unlisted", Type: entity.MOVIE}
+	db.Create(&movie)
+	db.Create(&show)
+	db.Create(&unlisted)
+	for _, c := range []entity.Content{movie, show} {
+		w := entity.Watched{UserID: owner.ID, ContentID: &c.ID, Status: entity.FINISHED}
+		db.Create(&w)
+		db.Create(&entity.Activity{UserID: owner.ID, WatchedID: w.ID, CountAsPlay: true, CustomDate: dateTime("2025-01-01")})
+		if c.Type == entity.SHOW {
+			db.Create(&entity.WatchedEpisode{UserID: owner.ID, WatchedID: w.ID, SeasonNumber: 1, EpisodeNumber: 1, Status: entity.FINISHED})
+		}
+	}
+	dir := t.TempDir()
+	provider := &persistedTMDB{}
+	NewService(db, newTestCachedTMDBProvider(t, provider, dir)).RefreshMetadata()
+	if provider.calls.Load() != 1 {
+		t.Fatalf("expected only the listed movie to be fetched, got %d", provider.calls.Load())
+	}
+	// A nil upstream panics on any lookup, so everything stats needs must be on
+	// disk after a refresh, no matter how long ago stats were last opened.
+	restarted := NewService(db, newTestCachedTMDBProvider(t, nil, dir))
+	for _, media := range []string{"movie", "tv"} {
+		data, err := restarted.GetStats(owner.ID, Query{Scope: ScopeLifetime, Media: media})
+		if err != nil || data.Metadata.Partial {
+			t.Fatalf("%s stats after refresh: %#v %v", media, data.Metadata, err)
+		}
+	}
+}
+
+func TestRefreshMetadataStopsWhenProviderIsUnavailable(t *testing.T) {
+	db := testutil.SetupDB(t)
+	owner := entity.User{Username: "offline-owner", Password: "password"}
+	db.Create(&owner)
+	for i := range refreshMaxFailures + 5 {
+		c := entity.Content{TmdbID: 100 + i, Title: "Film", Type: entity.MOVIE}
+		db.Create(&c)
+		db.Create(&entity.Watched{UserID: owner.ID, ContentID: &c.ID})
+	}
+	provider := &persistedTMDB{fetch: func() (tmdb.MovieDetails, error) { return tmdb.MovieDetails{}, errors.New("offline") }}
+	NewService(db, newTestCachedTMDBProvider(t, provider, t.TempDir())).RefreshMetadata()
+	if provider.calls.Load() != refreshMaxFailures {
+		t.Fatalf("expected refresh to stop after %d failures, got %d", refreshMaxFailures, provider.calls.Load())
+	}
+}
+
+func TestRespondCompressed(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, encoding := range []string{"", "gzip, br"} {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest("GET", "/", nil)
+		c.Request.Header.Set("Accept-Encoding", encoding)
+		respondCompressed(c, StatsResponse{Media: "movie"})
+		var body io.Reader = recorder.Body
+		if encoding != "" {
+			if recorder.Header().Get("Content-Encoding") != "gzip" {
+				t.Fatal("response wasn't compressed")
+			}
+			var err error
+			if body, err = gzip.NewReader(recorder.Body); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var data StatsResponse
+		if err := json.NewDecoder(body).Decode(&data); err != nil || data.Media != "movie" {
+			t.Fatalf("%q: unexpected response: %v", encoding, err)
 		}
 	}
 }

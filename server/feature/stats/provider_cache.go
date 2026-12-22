@@ -20,8 +20,12 @@ import (
 )
 
 const (
-	providerFreshFor     = 24 * time.Hour
-	providerKeepFor      = 7 * 24 * time.Hour
+	// Older responses are still served, but refreshed in the background.
+	providerFreshFor = 7 * 24 * time.Hour
+	// Only responses that stopped being refreshed (eg the title was removed from
+	// every list) reach this age. Keep it far above providerFreshFor, since
+	// anyone needing a dropped response has to wait for TMDB.
+	providerKeepFor      = 90 * 24 * time.Hour
 	providerCleanupEvery = time.Hour
 )
 
@@ -35,6 +39,9 @@ type providerCacheEntry struct {
 	Version int             `json:"version"`
 	SavedAt time.Time       `json:"savedAt"`
 	Data    json.RawMessage `json:"data"`
+	// Decoded Data. Entries in memory only keep this, so stats don't decode
+	// every response again on each load. Shared by requests, never modify it.
+	value any
 }
 
 // Persist only public TMDB responses, never watched records or a stats response.
@@ -130,25 +137,31 @@ func providerCacheKey(kind, id, country string, params map[string]string) string
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(kind+":"+id+":"+country+":"+values.Encode())))
 }
 
-func (p *cachedTMDBProvider) load(key string) (providerCacheEntry, bool) {
-	if value, ok := p.memory.Get(key); ok {
-		entry := value.(providerCacheEntry)
-		if age := p.now().Sub(entry.SavedAt); age >= 0 && age < providerKeepFor {
-			return entry, true
+func loadProviderEntry[T any](p *cachedTMDBProvider, key string) (T, time.Time, bool) {
+	var zero T
+	if cached, ok := p.memory.Get(key); ok {
+		entry := cached.(providerCacheEntry)
+		value, ok := entry.value.(T)
+		if age := p.now().Sub(entry.SavedAt); ok && age >= 0 && age < providerKeepFor {
+			return value, entry.SavedAt, true
 		}
 		p.memory.Delete(key)
 	}
 	data, err := os.ReadFile(filepath.Join(p.dir, key+".json"))
 	var entry providerCacheEntry
 	if err != nil || json.Unmarshal(data, &entry) != nil || entry.Version != 1 || len(entry.Data) == 0 {
-		return providerCacheEntry{}, false
+		return zero, time.Time{}, false
 	}
 	age := p.now().Sub(entry.SavedAt)
 	if age < 0 || age >= providerKeepFor {
-		return providerCacheEntry{}, false
+		return zero, time.Time{}, false
 	}
-	p.memory.Set(key, entry, providerKeepFor-age)
-	return entry, true
+	var value T
+	if json.Unmarshal(entry.Data, &value) != nil {
+		return zero, time.Time{}, false
+	}
+	p.memory.Set(key, providerCacheEntry{SavedAt: entry.SavedAt, value: value}, providerKeepFor-age)
+	return value, entry.SavedAt, true
 }
 
 func (p *cachedTMDBProvider) save(key string, entry providerCacheEntry) error {
@@ -237,8 +250,7 @@ func cachedProviderValueContext[T any](ctx context.Context, p *cachedTMDBProvide
 				if err := ctx.Err(); err != nil {
 					return nil, errors.Join(errMetadataFetchCancelled, err)
 				}
-				var value T
-				if entry, ok := p.load(key); ok && p.now().Sub(entry.SavedAt) < providerFreshFor && json.Unmarshal(entry.Data, &value) == nil {
+				if value, savedAt, ok := loadProviderEntry[T](p, key); ok && p.now().Sub(savedAt) < providerFreshFor {
 					return value, nil
 				}
 				value, err := fetch(ctx)
@@ -257,7 +269,7 @@ func cachedProviderValueContext[T any](ctx context.Context, p *cachedTMDBProvide
 					return value, err
 				}
 				entry := providerCacheEntry{Version: 1, SavedAt: p.now(), Data: data}
-				p.memory.Set(key, entry, providerKeepFor)
+				p.memory.Set(key, providerCacheEntry{SavedAt: entry.SavedAt, value: value}, providerKeepFor)
 				p.retries.Delete(key)
 				if err := p.save(key, entry); err != nil {
 					slog.Warn("Stats: failed saving TMDB metadata cache", "error", err)
@@ -286,18 +298,15 @@ func cachedProviderValueContext[T any](ctx context.Context, p *cachedTMDBProvide
 		var zero T
 		return zero, err
 	}
-	if entry, ok := p.load(key); ok {
-		var value T
-		if json.Unmarshal(entry.Data, &value) == nil {
-			if p.now().Sub(entry.SavedAt) >= providerFreshFor {
-				p.enqueue(key, func() {
-					if _, err := fresh(context.Background()); err != nil {
-						slog.Debug("Stats: background metadata refresh failed", "error", err)
-					}
-				})
-			}
-			return value, nil
+	if value, savedAt, ok := loadProviderEntry[T](p, key); ok {
+		if p.now().Sub(savedAt) >= providerFreshFor {
+			p.enqueue(key, func() {
+				if _, err := fresh(context.Background()); err != nil {
+					slog.Debug("Stats: background metadata refresh failed", "error", err)
+				}
+			})
 		}
+		return value, nil
 	}
 	return fresh(ctx)
 }
