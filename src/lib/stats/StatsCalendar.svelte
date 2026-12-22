@@ -3,7 +3,13 @@
 	import StatsSegmentedControl from "./StatsSegmentedControl.svelte";
 	import StatsExpansion from "./StatsExpansion.svelte";
 	import StatsTooltip from "./StatsTooltip.svelte";
-	import { averageRating, meanRating, statsUnitLabel } from "./format";
+	import {
+		averageRating,
+		currentStatsYear,
+		meanRating,
+		STATS_TIME_ZONE,
+		statsUnitLabel,
+	} from "./format";
 	import type { RatingSettings } from "@/lib/rating/helpers";
 	import { statsTooltipPosition } from "./tooltipPosition";
 	import { holdTooltip } from "./holdTooltip.svelte";
@@ -47,8 +53,8 @@
 		lifetime
 			? calendarYear !== undefined && years.includes(calendarYear)
 				? calendarYear
-				: (years[0] ?? new Date().getUTCFullYear())
-			: (data.year ?? new Date().getUTCFullYear()),
+				: (years[0] ?? currentStatsYear())
+			: (data.year ?? currentStatsYear()),
 	);
 	const days = $derived.by(() => {
 		const yearDays = calendarDays.filter(
@@ -356,12 +362,12 @@
 	<p class="note">
 		{isGame
 			? activityKind === "progress"
-				? "Recorded progress, once per game per UTC day"
+				? "Recorded progress, once per game per day"
 				: "Recorded completions, including replays"
 			: data.media === "tv"
 				? "Completed episodes"
-				: "Recorded movie plays, including rewatches"}. Dates are in UTC.
-		Streaks are measured within the displayed year.
+				: "Recorded movie plays, including rewatches"}. Dates are in {STATS_TIME_ZONE}
+		time. Streaks are measured within the displayed year.
 	</p>
 </section>
 {#if hoveredDay}

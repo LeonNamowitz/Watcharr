@@ -104,7 +104,7 @@ func makeGameRecord(w entity.Watched, lifetime bool) *gameRecord {
 		}
 	}
 	if len(progressDays) == 0 && w.Status.IsValid() && w.Status != entity.PLANNED && !w.CreatedAt.IsZero() {
-		d := w.CreatedAt.UTC()
+		d := w.CreatedAt.In(statsLocation)
 		progressDays[d.Format("2006-01-02")] = d
 	}
 	for _, d := range progressDays {
@@ -143,7 +143,7 @@ func (s *Service) getGameStats(userID uint, q Query) (StatsResponse, error) {
 		return StatsResponse{}, errors.New("failed to load games")
 	}
 	all, scoped, backlog, additions := []*gameRecord{}, []*gameRecord{}, []*gameRecord{}, []*gameRecord{}
-	years := map[int]bool{time.Now().UTC().Year(): true}
+	years := map[int]bool{statsNow().Year(): true}
 	for _, w := range watched {
 		if w.Game == nil {
 			continue
@@ -541,7 +541,7 @@ func gameActivity(records []*gameRecord, completions bool, q Query) ActivityStat
 	sort.Slice(result.Weeks, func(i, j int) bool { return result.Weeks[i].Start < result.Weeks[j].Start })
 	sort.Slice(result.Months, func(i, j int) bool { return result.Months[i].Month < result.Months[j].Month })
 	if q.Scope == ScopeYear {
-		result = fillActivity(result, nil, q.Year, time.Now().UTC())
+		result = fillActivity(result, nil, q.Year, statsNow())
 	}
 	for i := range result.Weeks {
 		result.Weeks[i].Titles = []string{}

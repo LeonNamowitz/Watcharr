@@ -12,7 +12,7 @@
 		label: string;
 		titleCount: number;
 		titleUnit?: StatsUnit;
-		averageRating: string;
+		averageRating?: string;
 		detail?: string;
 		id?: string;
 		position?: { left: number; top: number };
@@ -36,7 +36,7 @@
 		</strong>
 		<span>{titleCount.toLocaleString()} {unitLabel}</span>
 	</div>
-	<p>Average rating: {averageRating}</p>
+	{#if averageRating}<p>Average rating: {averageRating}</p>{/if}
 	{#if detail}<p>{detail}</p>{/if}
 </div>
 

@@ -406,14 +406,15 @@ func TestWatchlistTransitionsAndHistoryUseDistinctTitles(t *testing.T) {
 	}
 }
 
-func TestEffectiveDateUsesUTCAndFullCalendar(t *testing.T) {
-	created, _ := time.Parse(time.RFC3339, "2025-01-01T00:30:00+02:00")
-	if effectiveDate(created, nil).Year() != 2024 {
-		t.Fatal("UTC boundary must place the event in 2024")
+func TestEffectiveDateUsesStatsTimeZoneAndFullCalendar(t *testing.T) {
+	// Berlin is one hour ahead of UTC in winter and two in summer.
+	created, _ := time.Parse(time.RFC3339, "2024-12-31T23:30:00Z")
+	if effectiveDate(created, nil).Year() != 2025 {
+		t.Fatal("the last hour of the year in UTC is already the next year")
 	}
-	custom, _ := time.Parse(time.RFC3339, "2024-12-31T23:30:00-02:00")
-	if effectiveDate(created, &custom).Year() != 2025 {
-		t.Fatal("custom date takes precedence and is converted to UTC")
+	custom, _ := time.Parse(time.RFC3339, "2024-07-01T22:30:00Z")
+	if got := effectiveDate(created, &custom).Format("2006-01-02"); got != "2024-07-02" {
+		t.Fatalf("custom date takes precedence and is converted: %s", got)
 	}
 	data := fillActivity(ActivityStats{}, nil, 2024, date("2025-01-01"))
 	if len(data.Months) != 12 || len(data.Weeks) != 53 || data.AveragePerWeek != 0 {

@@ -1,6 +1,18 @@
 import { RatingSystem } from "@/types";
 import type { RatingSettings } from "@/lib/rating/helpers";
 
+// Keep in sync with statsLocation in server/feature/stats/timezone.go.
+export const STATS_TIME_ZONE = "Europe/Berlin";
+
+export function currentStatsYear() {
+	return Number(
+		new Intl.DateTimeFormat("en", {
+			year: "numeric",
+			timeZone: STATS_TIME_ZONE,
+		}).format(new Date()),
+	);
+}
+
 export type StatsUnit =
 	| "titles"
 	| "watches"

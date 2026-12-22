@@ -218,7 +218,7 @@
 				/>{/key}
 			<p class="muted">
 				Progress records starts and non-planned status changes, once per game
-				per UTC day. Completions retain separately recorded finishes.
+				per day. Completions retain separately recorded finishes.
 			</p>
 		</section>
 	{:else if section === "categories" || section === "companies"}

@@ -295,6 +295,8 @@ type contentMetadata struct {
 	card      *entity.Content
 	cast      []personCredit
 	crew      []personCredit
+	// Regular seasons of a show, only set when it has no episode runtime.
+	runtimeSeasons []int
 }
 
 func (s *Service) GetStats(userID uint, q Query) (StatsResponse, error) {
@@ -322,7 +324,7 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 		return StatsResponse{}, errors.New("invalid stats scope")
 	}
 	if q.Scope == ScopeYear && q.Year == 0 {
-		q.Year = time.Now().UTC().Year()
+		q.Year = statsNow().Year()
 	}
 
 	if q.Media == "game" {
@@ -373,12 +375,12 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 			r.firstPlay = &first
 		}
 		if hasLegacyFinish(r) {
-			availableYears[r.watched.CreatedAt.UTC().Year()] = true
+			availableYears[r.watched.CreatedAt.In(statsLocation).Year()] = true
 		}
 		records = append(records, r)
 	}
 
-	availableYears[time.Now().UTC().Year()] = true
+	availableYears[statsNow().Year()] = true
 	allRecords := records
 	records = filterMedia(records, q.Media)
 	years := make([]int, 0, len(availableYears))
@@ -421,6 +423,7 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 	enrichmentRecords = append(enrichmentRecords, watchlist...)
 	enrichmentRecords = append(enrichmentRecords, watchlistAdditions...)
 	metadata, failures := s.enrich(enrichmentRecords)
+	failures = append(failures, s.fillShowRuntimes(append(append([]*watchedRecord{}, scopeRecords...), hoursRecords...), metadata)...)
 	if err := s.db.Statement.Context.Err(); err != nil {
 		return StatsResponse{}, err
 	}
@@ -468,11 +471,11 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 		response.Episodes = uniqueCards(episodeRecords, metadata)
 		response.People.Cast = buildEpisodeCast(episodeRecords, metadata)
 	}
-	response.Summary.Hours = estimatedHours(hoursRecords, episodeRecords)
+	response.Summary.Hours = estimatedHours(hoursRecords, episodeRecords, episodesFromEarlierYears(records, allEpisodes, q))
 	response.Calendar = buildCalendar(activityRecords)
 	response.Activity = buildActivity(activityRecords)
 	if q.Scope == ScopeYear {
-		response.Activity = fillActivity(response.Activity, activityRecords, q.Year, time.Now().UTC())
+		response.Activity = fillActivity(response.Activity, activityRecords, q.Year, statsNow())
 	}
 	response.Milestones = buildMilestones(scopeRecords, metadata)
 	response.Breakdown = buildBreakdown(scopeRecords, records, q, metadata)
@@ -499,9 +502,9 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 
 func effectiveDate(created time.Time, custom *time.Time) time.Time {
 	if custom != nil {
-		return custom.UTC()
+		return custom.In(statsLocation)
 	}
-	return created.UTC()
+	return created.In(statsLocation)
 }
 
 func isAddActivity(activityType entity.ActivityType) bool {
@@ -704,6 +707,14 @@ func (s *Service) fetchMetadata(content *entity.Content) (contentMetadata, error
 		}
 		if len(details.EpisodeRunTime) > 0 && details.EpisodeRunTime[0] > 0 {
 			copyContent.Runtime = uint32(details.EpisodeRunTime[0])
+		}
+		if copyContent.Runtime == 0 {
+			for _, season := range details.Seasons {
+				// Specials aren't part of a show's episode count either.
+				if season.SeasonNumber > 0 && season.EpisodeCount > 0 {
+					result.runtimeSeasons = append(result.runtimeSeasons, season.SeasonNumber)
+				}
+			}
 		}
 		if d, err := time.Parse("2006-01-02", details.FirstAirDate); err == nil {
 			copyContent.ReleaseDate = &d

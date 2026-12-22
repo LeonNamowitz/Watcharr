@@ -62,9 +62,30 @@ func (s *Service) RefreshMetadata() {
 		return true
 	}
 
+	// Only finished shows need the average runtime of their episodes.
+	var finishedIDs []int
+	if err := s.db.Model(&entity.Watched{}).Distinct("content_id").
+		Where("content_id IS NOT NULL").
+		Where("status = ? OR id IN (?)", entity.FINISHED,
+			s.db.Model(&entity.Activity{}).Select("watched_id").Where("count_as_play = ?", true)).
+		Pluck("content_id", &finishedIDs).Error; err != nil {
+		slog.Error("Stats: RefreshMetadata: Failed to get finished content.", "error", err)
+		return
+	}
+	finished := make(map[int]bool, len(finishedIDs))
+	for _, id := range finishedIDs {
+		finished[id] = true
+	}
+
 	for i := range contents {
-		if _, err := s.fetchMetadata(&contents[i]); !track(err) {
+		metadata, err := s.fetchMetadata(&contents[i])
+		if !track(err) {
 			return
+		}
+		if finished[contents[i].ID] && len(metadata.runtimeSeasons) > 0 {
+			if _, err := s.averageEpisodeRuntime(contents[i].TmdbID, metadata.runtimeSeasons); !track(err) {
+				return
+			}
 		}
 	}
 	seasons, hasSeasons := s.tmdb.(seasonProvider)

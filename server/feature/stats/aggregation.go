@@ -40,6 +40,8 @@ func buildStudios(records []*watchedRecord, metadata map[string]contentMetadata)
 
 // Calendar weeks include the partial weeks at both year boundaries.
 func fillActivity(data ActivityStats, records []*watchedRecord, year int, now time.Time) ActivityStats {
+	// Buckets are built in UTC, so compare them with now's local clock.
+	now = time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), now.Minute(), now.Second(), 0, time.UTC)
 	start := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
 	end := start.AddDate(1, 0, 0)
 	weeks := map[string]WeekStat{}

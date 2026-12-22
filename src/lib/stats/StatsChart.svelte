@@ -16,6 +16,7 @@
 		color = "#29acf4",
 		height = 180,
 		showData,
+		showAverage = true,
 		valueUnit = "titles",
 		titleUnit = "titles",
 		settings,
@@ -30,6 +31,7 @@
 		color?: string;
 		height?: number;
 		showData?: boolean;
+		showAverage?: boolean;
 		titleUnit?: "titles" | "games";
 		valueUnit?: StatsUnit;
 		settings?: RatingSettings;
@@ -243,7 +245,9 @@
 				label={p.tooltipLabel ?? p.label}
 				titleCount={p.titleCount}
 				{titleUnit}
-				averageRating={averageRating(p.averageRating, settings)}
+				averageRating={showAverage
+					? averageRating(p.averageRating, settings)
+					: undefined}
 				detail={p.detail}
 			/>
 		{/if}
@@ -356,7 +360,13 @@
 		{/if}
 	{:else}<p class="empty">No recorded data for this chart.</p>{/if}
 	{#if browseData}
-		<StatsBrowseList points={browsePoints} {settings} {valueUnit} {onSelect} />
+		<StatsBrowseList
+			points={browsePoints}
+			{settings}
+			{valueUnit}
+			{showAverage}
+			{onSelect}
+		/>
 	{/if}
 </div>
 

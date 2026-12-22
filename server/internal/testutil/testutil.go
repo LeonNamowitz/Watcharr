@@ -46,6 +46,18 @@ func SetupDB(t *testing.T) *gorm.DB {
 		t.Fatalf("failed to open test db: %v", err)
 	}
 
+	// Close the db before t.TempDir's cleanup (cleanups run last-in, first-out),
+	// since Windows can't delete files that are still open.
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("failed to get underlying test db: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("failed to close test db: %v", err)
+		}
+	})
+
 	// Setup the db same as we do for prod.
 	if err := database.Setup(db); err != nil {
 		t.Fatalf("failed to migrate test db: %v", err)

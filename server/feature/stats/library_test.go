@@ -276,3 +276,17 @@ func TestLibraryPlanningOnlyYearUsesLocalDataAndOwnerScope(t *testing.T) {
 		t.Fatal("library payload leaked private thoughts or another owner's title")
 	}
 }
+
+func TestLifetimeMomentumIncludesYearsWithoutActivity(t *testing.T) {
+	records := []*watchedRecord{
+		libraryRecord(1, entity.PLANNED, libraryActivity(1, entity.ADDED_WATCHED, "PLANNED", "2020-01-01", false)),
+		libraryRecord(2, entity.PLANNED, libraryActivity(2, entity.ADDED_WATCHED, "PLANNED", "2023-01-01", false)),
+	}
+	periods := []string{}
+	for _, point := range buildLibrary(records, nil, Query{Scope: ScopeLifetime}).Momentum {
+		periods = append(periods, point.Period)
+	}
+	if !reflect.DeepEqual(periods, []string{"2020", "2021", "2022", "2023"}) {
+		t.Fatalf("momentum periods: %v", periods)
+	}
+}

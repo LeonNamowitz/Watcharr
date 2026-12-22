@@ -8,7 +8,13 @@
 	import StatsChart from "./StatsChart.svelte";
 	import StatsRankedChart from "./StatsRankedChart.svelte";
 	import StatsTitlesDialog from "./StatsTitlesDialog.svelte";
-	import { averageRating, decimal, meanRating } from "./format";
+	import {
+		averageRating,
+		currentStatsYear,
+		decimal,
+		meanRating,
+		STATS_TIME_ZONE,
+	} from "./format";
 	import "./stats.css";
 	import StatsPosters from "./StatsPosters.svelte";
 	import StatsPeople from "./StatsPeople.svelte";
@@ -383,7 +389,7 @@
 	const years = $derived(
 		[
 			...new Set([
-				new Date().getUTCFullYear(),
+				currentStatsYear(),
 				...(/^\d{4}$/.test(selectedYear) ? [Number(selectedYear)] : []),
 				...data.availableYears,
 				...(!lifetime && data.year ? [data.year] : []),
@@ -1122,6 +1128,7 @@
 				),
 			}))}
 			{settings}
+			showAverage={false}
 			xAxisTicks={[
 				"Unrated",
 				"1",
@@ -1681,7 +1688,8 @@
 					: data.media === "tv"
 						? "TV activity counts episode finishes; show statistics use recorded whole-show watches."
 						: "Based on recorded whole-title watches."} Past years use current saved
-				ratings{data.reviewsVisible ? " and reviews" : ""}. Dates use UTC. {isGame
+				ratings{data.reviewsVisible ? " and reviews" : ""}. Dates use {STATS_TIME_ZONE}
+				time. {isGame
 					? lifetime
 						? "Game metadata from IGDB. Playtime shows current saved totals."
 						: "Game metadata from IGDB. Yearly recorded hours are current saved totals for games first completed in that year."

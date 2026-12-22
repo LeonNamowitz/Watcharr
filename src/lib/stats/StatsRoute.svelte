@@ -12,6 +12,7 @@
 	import { tick } from "svelte";
 	import { req, noAuthReq } from "@/lib/util/api";
 	import { store } from "@/store.svelte";
+	import { currentStatsYear } from "./format";
 	import { loadingStats } from "./loadingData";
 	import StatsPage from "./StatsPage.svelte";
 	import type { StatsResponse, StatsMedia } from "./types";
@@ -32,7 +33,7 @@
 	let restoredKey: string | undefined;
 	let pendingContext: ReturnType<StatsPage["capture"]> | undefined;
 	const year = $derived(
-		page.url.searchParams.get("year") ?? String(new Date().getUTCFullYear()),
+		page.url.searchParams.get("year") ?? String(currentStatsYear()),
 	);
 	const media = $derived(
 		page.url.searchParams.get("media") === "game"

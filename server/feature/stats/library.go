@@ -204,6 +204,18 @@ func buildMediaLibrary(records []savedMediaRecord, q Query) LibraryStats {
 		for month := 1; month <= 12; month++ {
 			point(time.Date(q.Year, time.Month(month), 1, 0, 0, 0, 0, time.UTC))
 		}
+	} else if len(momentum) > 0 {
+		// Keep years without any activity, so the chart has no hidden gaps.
+		periods := make([]string, 0, len(momentum))
+		for period := range momentum {
+			periods = append(periods, period)
+		}
+		sort.Strings(periods)
+		first, _ := time.Parse("2006", periods[0])
+		last, _ := time.Parse("2006", periods[len(periods)-1])
+		for d := first; d.Before(last); d = d.AddDate(1, 0, 0) {
+			point(d)
+		}
 	}
 	for _, p := range momentum {
 		sortCardsByTitle(p.Planned)
@@ -268,7 +280,7 @@ func buildMediaCalendar(records []datedMediaRecord) []DailyStat {
 	indexes := map[string]map[string]int{}
 	for _, record := range records {
 		for _, d := range record.dates {
-			day, key := d.UTC().Format("2006-01-02"), record.key
+			day, key := d.Format("2006-01-02"), record.key
 			if days[day] == nil {
 				days[day] = &DailyStat{Date: day, Items: []MediaCard{}}
 				indexes[day] = map[string]int{}

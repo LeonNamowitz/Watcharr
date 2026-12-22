@@ -95,7 +95,7 @@ func TestGameLibraryStatusAndFirstBacklogCompletion(t *testing.T) {
 		}
 	}
 	life := getGameStatsForTest(t, service, owner.ID, Query{Scope: ScopeLifetime})
-	if statusCounts(*life.Library)[entity.PLANNED] != 3 || statusCounts(*life.Library)[entity.HOLD] != 1 || life.Library.Planned != 4 || life.Library.Watched != 3 || len(life.Library.Momentum) != 3 {
+	if statusCounts(*life.Library)[entity.PLANNED] != 3 || statusCounts(*life.Library)[entity.HOLD] != 1 || life.Library.Planned != 4 || life.Library.Watched != 3 || len(life.Library.Momentum) != 6 {
 		t.Fatalf("current statuses and annual first entries: %#v", life.Library)
 	}
 	planYear := getGameStatsForTest(t, service, owner.ID, Query{Scope: ScopeYear, Year: 2019})
@@ -108,17 +108,17 @@ func TestGameLibraryStatusAndFirstBacklogCompletion(t *testing.T) {
 	}
 }
 
-func TestGameLibraryCalendarUTCAndCreatedDate(t *testing.T) {
+func TestGameLibraryCalendarTimeZoneAndCreatedDate(t *testing.T) {
 	db := testutil.SetupDB(t)
 	owner := entity.User{Username: "game-utc", Password: "password"}
 	db.Create(&owner)
 	w := createStatsGame(t, db, owner.ID, 601, entity.FINISHED, 0, nil)
 	plan := entity.Activity{UserID: owner.ID, WatchedID: w.ID, Type: entity.ADDED_WATCHED, Data: `PLANNED`}
-	plan.CreatedAt = date("2024-02-28").Add(23 * time.Hour)
+	plan.CreatedAt = date("2024-02-28").Add(22 * time.Hour)
 	if err := db.Create(&plan).Error; err != nil {
 		t.Fatal(err)
 	}
-	// The local Feb 28 date falls on leap day in UTC.
+	// The local Feb 28 date falls on leap day in the stats time zone.
 	finishedAt, err := time.Parse(time.RFC3339, "2024-02-28T21:30:00-03:00")
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +129,6 @@ func TestGameLibraryCalendarUTCAndCreatedDate(t *testing.T) {
 	}
 	data := getGameStatsForTest(t, NewService(db, nil), owner.ID, Query{Scope: ScopeYear, Year: 2024})
 	if data.Library.Watched != 1 || *data.Library.Waiting.MedianDays != 1 || len(data.Calendar) != 1 || data.Calendar[0].Date != "2024-02-29" || data.Games.CalendarCompletions[0].Date != "2024-02-29" {
-		t.Fatalf("effective dates and waiting days must use UTC: %#v", data.Library)
+		t.Fatalf("effective dates and waiting days must use the stats time zone: %#v", data.Library)
 	}
 }

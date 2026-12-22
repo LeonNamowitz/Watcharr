@@ -7,11 +7,13 @@
 		points,
 		settings,
 		valueUnit = "titles",
+		showAverage = true,
 		onSelect,
 	}: {
 		points: ChartPoint[];
 		settings?: RatingSettings;
 		valueUnit?: StatsUnit;
+		showAverage?: boolean;
 		onSelect?: (point: ChartPoint) => void;
 	} = $props();
 	function countLabel(point: ChartPoint) {
@@ -40,11 +42,11 @@
 			>
 				<span class="data-label">
 					<span class="row-heading">{point.tooltipLabel ?? point.label}</span>
-					<small
-						>{point.averageRating
-							? `${averageRating(point.averageRating, settings)} average rating`
-							: "Unrated"}</small
-					>
+					{#if showAverage}<small
+							>{point.averageRating
+								? `${averageRating(point.averageRating, settings)} average rating`
+								: "Unrated"}</small
+						>{/if}
 					{#if preview(point)}<small class="title-preview"
 							>{preview(point)}</small
 						>{/if}

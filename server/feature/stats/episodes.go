@@ -22,6 +22,40 @@ func containsYear(years []int, year int) bool {
 	return false
 }
 
+type episodeNumbers struct{ season, episode int }
+
+type episodeActivity struct {
+	id     uint
+	date   time.Time
+	added  bool
+	status string
+}
+
+// Decodes the add and status activity of a show once, grouped by episode, as
+// decoding all of it for each episode is slow for long shows.
+func episodeActivities(activities []entity.Activity) map[episodeNumbers][]episodeActivity {
+	result := map[episodeNumbers][]episodeActivity{}
+	for _, activity := range activities {
+		added := activity.Type == entity.EPISODE_ADDED || activity.Type == entity.EPISODE_ADDED_JF || activity.Type == entity.EPISODE_ADDED_PLEX
+		if !added && activity.Type != entity.EPISODE_STATUS_CHANGED {
+			continue
+		}
+		var payload struct {
+			Season  int    `json:"season"`
+			Episode int    `json:"episode"`
+			Status  string `json:"status"`
+		}
+		if json.Unmarshal([]byte(activity.Data), &payload) != nil {
+			continue
+		}
+		key := episodeNumbers{payload.Season, payload.Episode}
+		result[key] = append(result[key], episodeActivity{
+			id: activity.ID, date: effectiveDate(activity.CreatedAt, activity.CustomDate), added: added, status: payload.Status,
+		})
+	}
+	return result
+}
+
 // Episode dates follow completion activity, including imported and custom dates.
 // Rows without completion activity retain their original recorded date.
 func (s *Service) loadEpisodes(records []*watchedRecord, q Query, years map[int]bool) ([]*watchedRecord, error) {
@@ -39,38 +73,40 @@ func (s *Service) loadEpisodes(records []*watchedRecord, q Query, years map[int]
 	if err := s.db.Where("watched_id IN ? AND user_id = ?", ids, records[0].watched.UserID).Find(&episodes).Error; err != nil {
 		return nil, errors.New("failed to load watched episodes")
 	}
+	activities := map[uint]map[episodeNumbers][]episodeActivity{}
 	for i := range episodes {
 		ep := &episodes[i]
 		parent := parents[ep.WatchedID]
+		if activities[ep.WatchedID] == nil {
+			activities[ep.WatchedID] = episodeActivities(parent.watched.Activity)
+		}
 		dates := []time.Time{}
 		var firstPlay *time.Time
 		var firstPlayID uint
-		ratedDate := ep.CreatedAt.UTC()
-		for _, activity := range parent.watched.Activity {
-			var payload struct {
-				Season  int    `json:"season"`
-				Episode int    `json:"episode"`
-				Status  string `json:"status"`
-			}
-			if json.Unmarshal([]byte(activity.Data), &payload) != nil || payload.Season != ep.SeasonNumber || payload.Episode != ep.EpisodeNumber {
-				continue
-			}
-			d := effectiveDate(activity.CreatedAt, activity.CustomDate)
-			added := activity.Type == entity.EPISODE_ADDED || activity.Type == entity.EPISODE_ADDED_JF || activity.Type == entity.EPISODE_ADDED_PLEX
-			if added {
+		ratedDate := ep.CreatedAt.In(statsLocation)
+		episodeEvents := activities[ep.WatchedID][episodeNumbers{ep.SeasonNumber, ep.EpisodeNumber}]
+		// Adding an episode without a status (eg by rating it) only stands in for
+		// the finish if that isn't recorded separately.
+		finishRecorded := false
+		for _, activity := range episodeEvents {
+			finishRecorded = finishRecorded || activity.status == string(entity.FINISHED)
+		}
+		for _, activity := range episodeEvents {
+			d := activity.date
+			if activity.added {
 				ratedDate = d
 			}
-			if (added || activity.Type == entity.EPISODE_STATUS_CHANGED) && (payload.Status == string(entity.FINISHED) || (added && payload.Status == "" && ep.Status == entity.FINISHED)) {
+			if activity.status == string(entity.FINISHED) || (!finishRecorded && activity.added && activity.status == "" && ep.Status == entity.FINISHED) {
 				dates = append(dates, d)
-				if firstPlay == nil || d.Before(*firstPlay) || (d.Equal(*firstPlay) && activity.ID < firstPlayID) {
+				if firstPlay == nil || d.Before(*firstPlay) || (d.Equal(*firstPlay) && activity.id < firstPlayID) {
 					date := d
 					firstPlay = &date
-					firstPlayID = activity.ID
+					firstPlayID = activity.id
 				}
 			}
 		}
 		if len(dates) == 0 && ep.Status == entity.FINISHED {
-			d := ep.CreatedAt.UTC()
+			d := ep.CreatedAt.In(statsLocation)
 			dates = append(dates, d)
 			firstPlay = &d
 		}

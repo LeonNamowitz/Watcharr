@@ -142,6 +142,29 @@ func TestEpisodeActivityRatingsAndCast(t *testing.T) {
 	}
 }
 
+func TestEpisodeRatedBeforeFinishingCountsOnce(t *testing.T) {
+	db := testutil.SetupDB(t)
+	owner := entity.User{Username: "rated-first", Password: "password"}
+	db.Create(&owner)
+	show := entity.Content{TmdbID: 607, Title: "Show", Type: entity.SHOW}
+	db.Create(&show)
+	w := entity.Watched{UserID: owner.ID, ContentID: &show.ID, Status: entity.WATCHING}
+	db.Create(&w)
+	for i := 1; i <= 2; i++ {
+		db.Create(&entity.WatchedEpisode{UserID: owner.ID, WatchedID: w.ID, SeasonNumber: 1, EpisodeNumber: i, Status: entity.FINISHED, Rating: 8})
+		db.Create(&entity.Activity{UserID: owner.ID, WatchedID: w.ID, Type: entity.EPISODE_ADDED, Data: fmt.Sprintf(`{"season":1,"episode":%d,"status":"","rating":8}`, i), CustomDate: dateTime("2025-02-01")})
+	}
+	// Only the first episode has a separate finish.
+	db.Create(&entity.Activity{UserID: owner.ID, WatchedID: w.ID, Type: entity.EPISODE_STATUS_CHANGED, Data: `{"season":1,"episode":1,"status":"FINISHED"}`, CustomDate: dateTime("2025-02-03")})
+	data, err := NewService(db, nil).GetStats(owner.ID, Query{Scope: ScopeYear, Year: 2025, Media: "tv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Calendar) != 2 || data.Calendar[0].Date != "2025-02-01" || data.Calendar[0].Plays != 1 || data.Calendar[1].Date != "2025-02-03" || data.Calendar[1].Plays != 1 {
+		t.Fatalf("each episode must count once, when it was finished: %#v", data.Calendar)
+	}
+}
+
 func TestPieMembershipIncludesOverlappingFirstWatchesAndRewatches(t *testing.T) {
 	first := date("2025-01-01")
 	release := date("2025-01-01")

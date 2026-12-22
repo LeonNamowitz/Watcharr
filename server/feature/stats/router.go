@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/sbondCo/Watcharr/database/entity"
@@ -113,7 +112,7 @@ func respondCompressed(c *gin.Context, data any) {
 	}
 }
 func queryFromContext(c *gin.Context) (Query, error) {
-	q := Query{Scope: ScopeYear, Year: time.Now().UTC().Year(), Media: c.DefaultQuery("media", "movie")}
+	q := Query{Scope: ScopeYear, Year: statsNow().Year(), Media: c.DefaultQuery("media", "movie")}
 	if c.Query("year") == "all" {
 		q.Scope = ScopeLifetime
 		q.Year = 0
