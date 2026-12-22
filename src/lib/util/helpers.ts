@@ -147,7 +147,9 @@ export function calculateTransformOrigin(
 		}
 		// Overflow on bottom
 		const ppb = e.currentTarget.getBoundingClientRect();
-		if (ppb.bottom + magicNumber > window.innerHeight) {
+		// Posters scale up to 1.3x, so 15% of the height is added below.
+		const bottomGrowth = Math.ceil(ppb.height * 0.15);
+		if (ppb.bottom + bottomGrowth > window.innerHeight) {
 			origins.push("bottom");
 		}
 		ctr.style.transformOrigin = `${origins.join(" ")}`;

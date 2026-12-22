@@ -159,9 +159,13 @@
 			creditsType = options[0];
 			return;
 		}
+		// TMDB movie and tv ids overlap, so the type must match as well.
 		credits.credits = credits.credits?.filter(
 			(value, index, all) =>
-				all.findIndex((item) => item.ids.tmdb === value.ids.tmdb) === index,
+				all.findIndex(
+					(item) =>
+						item.type === value.type && item.ids.tmdb === value.ids.tmdb,
+				) === index,
 		);
 	}
 
@@ -189,8 +193,12 @@
 				credits.credits.sort((a, b) => newestOldestSort(a, b, false));
 				break;
 			case "ownerRating":
+				// Fall back to popularity, so well known credits that aren't rated or
+				// on the list don't get buried in the order TMDB returned them.
 				credits.credits.sort(
-					(a, b) => (b.watched?.rating ?? -1) - (a.watched?.rating ?? -1),
+					(a, b) =>
+						(b.watched?.rating ?? -1) - (a.watched?.rating ?? -1) ||
+						(b.ratingCount ?? 0) - (a.ratingCount ?? 0),
 				);
 				break;
 		}
