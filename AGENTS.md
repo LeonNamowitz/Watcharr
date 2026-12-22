@@ -2,7 +2,8 @@
 
 ## Architecture
 
-Watcharr is a Go API with a SvelteKit frontend:
+This repository is a personal fork of `sbondCo/Watcharr`. Watcharr is a Go API
+with a SvelteKit frontend:
 
 - `server/feature/` contains feature handlers. Shared persistence, domain models,
   media integrations, jobs, and utilities live in their corresponding `server/`
@@ -23,16 +24,52 @@ Run commands from the repository root unless a command changes directory:
 - Install frontend dependencies: `npm install`
 - Start the frontend: `make dev_host` or `npm run dev`
 - Start the backend in development mode: `make server`
+- Test a production container locally:
+  `docker compose -f docker-compose.dev.yml up --build`
 - Check Svelte and TypeScript: `npm run check`
 - Check frontend formatting and lint: `npm run lint`
 - Build the production frontend: `npm run build`
 - Test the backend: `cd server && go test ./...`
 - Check Go formatting: `cd server && gofmt -l .` (clean output is empty)
 
-Use validation proportional to the change. The frontend PR workflow runs
-`npm run lint`; also run `npm run check` for frontend behavior/type changes and
-`npm run build` when routing, bundling, or production output may be affected. The
-backend PR workflow runs both `go test ./...` and the Go formatting check.
+For UI changes, run only `npm run lint` by default. The user checks the UI and
+verifies behavior themselves, so do not run `npm run check`, `npm run build`,
+dev servers, or browser checks unless asked. For backend changes, run
+`go test ./...` and the Go formatting check, as the backend PR workflow does.
+
+Test only against local instances. Never access or modify the live deployment,
+and never write its domain or URLs into files, commit messages, or other
+repository content.
+
+## GitHub Project
+
+When the user mentions the "project" in the context of bugs or features, they
+mean this repository's GitHub project, "Watcharr Fork" (number 4, owner
+`LeonNamowitz`). Access it with `gh`, for example
+`gh project item-list 4 --owner LeonNamowitz --format json --limit 200`. Most
+items are drafts without issue numbers, so find them by title.
+
+After fixing a bug or adding a feature that has a project item, append a short
+note to it. Keep the existing text and add, in this form:
+
+```markdown
+---
+
+### Fixed by <model name, e.g. Opus 5.6>
+
+* what was wrong or added, in one or two plain bullets
+```
+
+Change an item's status only when the user asks.
+
+## Git and Releases
+
+- Commit small changes directly to `dev`, the main branch, without waiting to be
+  asked. Stage only the files that belong to the change.
+- Start big features or reworks on their own branch.
+- Do not push unless asked.
+- Only the user decides on versions and releases. Do not run `make version`, tag,
+  or edit version numbers or changelogs unless asked.
 
 ## Code Conventions
 
@@ -43,12 +80,13 @@ backend PR workflow runs both `go test ./...` and the Go formatting check.
   `+page.svelte` and `+layout.svelte`.
 - Follow idiomatic Go naming and run `gofmt` on every changed Go file.
 - Keep backend tests beside their packages as `*_test.go`. The frontend has no
-  dedicated unit-test command, so use the checks above plus focused manual UI
-  verification when interaction behavior changes.
+  dedicated unit-test command.
+- Line endings are LF on all platforms, enforced by `.gitattributes`. The repo
+  is edited on both Windows and Linux.
 
 ## Compatibility and Data Boundaries
 
-Always check that UI changes look good on desktop and mobile sizes and don't introduce new bugs.
+UI changes must work on desktop and mobile sizes and not introduce new bugs.
 
 Prefer small, non-invasive changes that remain compatible with the upstream
 project. Reuse established handlers, API helpers, and UI flows before introducing
@@ -66,8 +104,11 @@ shared owner's data or expose mutations through public routes.
 
 ## Contributions
 
-Keep commits narrowly scoped. As requested by `CONTRIBUTING.md`, discuss changes
-larger than a few lines in an issue before opening a contribution. A pull request
-should describe user-visible behavior and validation, include screenshots for
-visual changes, and disclose AI assistance using `.github/PULL_REQUEST_TEMPLATE.md`.
-Do not include credentials, runtime data from `server/data/`, or generated output.
+Keep commits narrowly scoped. Do not include credentials, runtime data from
+`server/data/`, or generated output.
+
+The following applies only to pull requests to upstream, not to work in this
+fork: as requested by `CONTRIBUTING.md`, discuss changes larger than a few lines
+in an issue first. A pull request should describe user-visible behavior and
+validation, include screenshots for visual changes, and disclose AI assistance
+using `.github/PULL_REQUEST_TEMPLATE.md`.
