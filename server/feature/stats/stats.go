@@ -306,9 +306,7 @@ func (s *Service) GetStatsContext(ctx context.Context, userID uint, q Query) (St
 	request := *s
 	request.db = s.db.WithContext(ctx)
 	request.tmdb = bindTMDBContext(ctx, s.tmdb)
-	if provider, ok := s.igdb.(*igdb.IGDB); ok {
-		request.igdb = provider.WithContext(ctx)
-	}
+	request.igdb = bindIGDBContext(ctx, s.igdb)
 	response, err := request.getStats(userID, q)
 	if ctx.Err() != nil {
 		return StatsResponse{}, ctx.Err()

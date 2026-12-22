@@ -64,8 +64,7 @@ Change an item's status only when the user asks.
 
 ## Git and Releases
 
-- Commit small changes directly to `dev`, the main branch, without waiting to be
-  asked. Stage only the files that belong to the change.
+- Make small changes directly onto `dev`, the main branch. Stage only the files that belong to the change and prepare to commit. Then wait for the user to accept and verify the change before committing,
 - Start big features or reworks on their own branch.
 - Do not push unless asked.
 - Only the user decides on versions and releases. Do not run `make version`, tag,

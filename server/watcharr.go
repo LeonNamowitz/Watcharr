@@ -281,7 +281,9 @@ func main() {
 	profileService := profile.NewService(db)
 	statsTMDB := stats.NewCachedTMDBProvider(tmdbService, path.Join(config.DataPath, "cache", "stats-tmdb"))
 	defer statsTMDB.Close()
-	statsService := stats.NewService(db, statsTMDB, &br.Cfg.TWITCH)
+	statsIGDB := stats.NewCachedIGDBProvider(&br.Cfg.TWITCH, path.Join(config.DataPath, "cache", "stats-igdb"))
+	defer statsIGDB.Close()
+	statsService := stats.NewService(db, statsTMDB, statsIGDB)
 	followService := follow.NewService(db)
 	tagService := tag.NewService(db, watchedService, tmdbService, path.Join(config.DataPath, "cache", "tag-suggestions"))
 	searchService := search.NewService(db, br.Cfg, tmdbService, watchedService)
@@ -371,7 +373,7 @@ func main() {
 			DefDur: 24 * time.Hour,
 		},
 		"Refresh Stats Metadata": {
-			Desc: "Update cached TMDB details used by the stats pages.",
+			Desc: "Update cached TMDB and IGDB details used by the stats pages.",
 			F: func() {
 				statsService.RefreshMetadata()
 			},

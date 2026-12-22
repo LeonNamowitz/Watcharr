@@ -10,18 +10,23 @@ import (
 // Failures in a row before a refresh assumes TMDB is unavailable.
 const refreshMaxFailures = 10
 
-// RefreshMetadata looks up everything the stats pages need from TMDB, for all
-// content on users lists, so nobody has to wait for it when opening stats.
+// RefreshMetadata looks up everything the stats pages need from TMDB and IGDB,
+// for all content and games on users lists, so nobody has to wait for it when opening stats.
 // Missing responses are fetched, old ones are queued for a refresh by the cache
 // and the rest is only read from disk into memory.
 //
 // Works through one lookup at a time to leave room for requests made by users.
 // Every response is saved on its own, so a restart continues where it stopped.
 func (s *Service) RefreshMetadata() {
-	if s.tmdb == nil || !s.refreshing.TryLock() {
+	if !s.refreshing.TryLock() {
 		return
 	}
 	defer s.refreshing.Unlock()
+	// First, since it only takes a few requests.
+	s.refreshGameMetadata()
+	if s.tmdb == nil {
+		return
+	}
 
 	var contents []entity.Content
 	listed := s.db.Model(&entity.Watched{}).Select("content_id").Where("content_id IS NOT NULL")
@@ -90,4 +95,24 @@ func (s *Service) RefreshMetadata() {
 		}
 	}
 	slog.Info("Stats: RefreshMetadata: Finished.", "content", len(contents), "episodes", len(episodes), "failed", failed)
+}
+
+func (s *Service) refreshGameMetadata() {
+	if s.igdb == nil {
+		return
+	}
+	var ids []int
+	listed := s.db.Model(&entity.Watched{}).Select("game_id").Where("game_id IS NOT NULL")
+	if err := s.db.Model(&entity.Game{}).Where("id IN (?)", listed).Order("igdb_id").Pluck("igdb_id", &ids).Error; err != nil {
+		slog.Error("Stats: RefreshMetadata: Failed to get games.", "error", err)
+		return
+	}
+	if len(ids) == 0 {
+		return
+	}
+	games, err := s.igdb.GameStatsDetails(ids)
+	if err != nil {
+		slog.Warn("Stats: RefreshMetadata: Failed to get metadata for some games.", "error", err)
+	}
+	slog.Info("Stats: RefreshMetadata: Finished games.", "games", len(ids), "missing", len(ids)-len(games))
 }

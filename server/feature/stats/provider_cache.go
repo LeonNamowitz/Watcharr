@@ -104,7 +104,7 @@ func (p *cachedTMDBProvider) cleanup() {
 	files, err := os.ReadDir(p.dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			slog.Debug("Stats: failed reading TMDB metadata cache for cleanup", "error", err)
+			slog.Debug("Stats: failed reading metadata cache for cleanup", "error", err)
 		}
 		return
 	}
@@ -123,7 +123,7 @@ func (p *cachedTMDBProvider) cleanup() {
 			continue
 		}
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			slog.Debug("Stats: failed removing expired TMDB metadata cache", "error", err)
+			slog.Debug("Stats: failed removing expired metadata cache", "error", err)
 		}
 	}
 }
