@@ -146,7 +146,8 @@ func NewWatchedDtoForPublicContentPage(w *entity.Watched, thoughtsPublic bool) W
 // activityForPublic copies activity before removing data that may contain
 // review text. In particular, THOUGHTS_REMOVED stores the deleted review in
 // Data, so returning the database entities directly would bypass thought
-// privacy on anonymous pages.
+// privacy on anonymous pages. Notes are free text the user wrote for themselves,
+// so they are never public.
 func activityForPublic(activity []entity.Activity) []entity.Activity {
 	if len(activity) == 0 {
 		return nil
@@ -154,6 +155,7 @@ func activityForPublic(activity []entity.Activity) []entity.Activity {
 	public := make([]entity.Activity, len(activity))
 	copy(public, activity)
 	for i := range public {
+		public[i].Note = ""
 		if public[i].Type == entity.THOUGHTS_CHANGED ||
 			public[i].Type == entity.THOUGHTS_REMOVED {
 			public[i].Data = ""

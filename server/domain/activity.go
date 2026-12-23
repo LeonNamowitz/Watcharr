@@ -35,7 +35,8 @@ func LastSeenStatusActivityTypes() []entity.ActivityType {
 
 type (
 	ActivityUpdateRequest struct {
-		CustomDate time.Time `json:"customDate" binding:"required"`
+		CustomDate *time.Time `json:"customDate"`
+		Note       *string    `json:"note"`
 	}
 )
 

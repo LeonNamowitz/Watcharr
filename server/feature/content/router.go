@@ -432,16 +432,27 @@ func (r *Router) GetSeasonDetails(c *gin.Context) {
 }
 
 func (r *Router) GetPerson(c *gin.Context) {
-	if c.Param("id") == "" {
+	personID := c.Param("id")
+	if personID == "" {
 		c.Status(400)
 		return
 	}
-	content, err := r.tmdb.PersonDetails(c.Param("id"))
+	r.respondWithPerson(c, personID)
+}
+
+func (r *Router) respondWithPerson(c *gin.Context, personID string) {
+	person, err := r.tmdb.PersonDetails(personID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, content.AsPersonDetailsResponse())
+	credits, err := r.tmdb.PersonCredits(personID)
+	if err != nil {
+		// not fatal to response
+		slog.Error("GetPerson: Failed to get credits! Full response can't be created.",
+			"error", err)
+	}
+	c.JSON(http.StatusOK, person.AsPersonDetailsResponse(credits))
 }
 
 func (r *Router) GetPublicPerson(c *gin.Context) {
@@ -457,25 +468,24 @@ func (r *Router) GetPublicPerson(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "invalid person id"})
 		return
 	}
-	content, err := r.tmdb.PersonDetails(c.Param("personId"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, content.AsPersonDetailsResponse())
+	r.respondWithPerson(c, c.Param("personId"))
 }
 
+// getPersonCreditsResponse returns a persons credits in one department.
+//
+// `creditsType` is case insensitive: "acting" is all cast credits, anything else
+// is matched against the department of crew credits. When empty, the department
+// the person is known for is used.
 func (r *Router) getPersonCreditsResponse(
 	personId string,
 	creditsType string,
 ) (domain.PersonCreditsResponse, error) {
-	creditsType = strings.ToLower(creditsType)
 	if creditsType == "" {
 		person, err := r.tmdb.PersonDetails(personId)
 		if err != nil {
 			return domain.PersonCreditsResponse{}, err
 		}
-		creditsType = strings.ToLower(person.KnownForDepartment)
+		creditsType = person.KnownForDepartment
 	}
 	content, err := r.tmdb.PersonCredits(personId)
 	if err != nil {
@@ -490,16 +500,15 @@ func (r *Router) getPersonCreditsResponse(
 			break
 		}
 	}
-	switch creditsType {
-	case "directing":
-		for i := range content.Crew {
-			if strings.EqualFold(content.Crew[i].Department, "Directing") {
-				resp.Credits = append(resp.Credits, content.Crew[i].AsMedia())
-			}
-		}
-	default:
+	if creditsType == "" || strings.EqualFold(creditsType, domain.CreditTypeActing) {
 		for i := range content.Cast {
 			resp.Credits = append(resp.Credits, content.Cast[i].AsMedia())
+		}
+		return resp, nil
+	}
+	for i := range content.Crew {
+		if strings.EqualFold(content.Crew[i].Department, creditsType) {
+			resp.Credits = append(resp.Credits, content.Crew[i].AsMedia())
 		}
 	}
 	return resp, nil
@@ -548,14 +557,9 @@ func (r *Router) GetPublicPersonCredits(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "invalid person id"})
 		return
 	}
-	creditsType := strings.ToLower(c.Query("creditsType"))
-	if creditsType != "" && creditsType != "acting" && creditsType != "directing" {
-		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "invalid credits type"})
-		return
-	}
 	resp, err := r.getPersonCreditsResponse(
 		c.Param("personId"),
-		creditsType,
+		c.Query("creditsType"),
 	)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})

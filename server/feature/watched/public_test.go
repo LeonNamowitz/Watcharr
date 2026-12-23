@@ -51,6 +51,7 @@ func TestPublicWatchedRoutesAreAnonymousAndRespectThoughtPrivacy(t *testing.T) {
 		WatchedID:   watchedItem.ID,
 		Type:        entity.ADDED_WATCHED,
 		Data:        `{}`,
+		Note:        "Owner private note",
 		CountAsPlay: true,
 	}
 	mustCreate(t, db.Create(&activity).Error)
@@ -119,6 +120,10 @@ func TestPublicWatchedRoutesAreAnonymousAndRespectThoughtPrivacy(t *testing.T) {
 	if len(detail.Media.Watched.Activity) != 1 || detail.Media.Watched.Plays != 1 {
 		t.Fatalf("public detail activity = %d and plays = %d, want 1 and 1",
 			len(detail.Media.Watched.Activity), detail.Media.Watched.Plays)
+	}
+	if strings.Contains(detailRecorder.Body.String(), "Owner private note") {
+		t.Fatalf("activity note leaked through public detail: %s",
+			detailRecorder.Body.String())
 	}
 
 	showDetailPath := "/api/public/users/" + strconv.FormatUint(uint64(owner.ID), 10) +

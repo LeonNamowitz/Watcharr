@@ -20,13 +20,22 @@
 		<p><b>(JELLYFIN)</b> Install the Official Webhook plugin in Jellyfin.</p>
 		<p>
 			Simply go to your server dashboard, find the plugins store and look for
-			one called <code>Webhook</code>. Install it.
+			one called <code>Webhook</code> and install it.
+		</p>
+		<p>
+			If you see more than one Webhook plugin and don't know which to pick: Get
+			the one from the <code>Jellyfin Stable</code> repository by the developer
+			<code>jellyfin</code>.
 		</p>
 	</li>
 	<li>
 		<p>
 			<b>(JELLYFIN)</b> Once the Webhook plugin is installed, you should see a
 			<code>settings</code> button. Click it to enter the Webhook plugin settings.
+		</p>
+		<p>
+			If you were prompted to restart the Jellyfin server, you should do that.
+			Then you'll see the Settings button in the Webhook plugin page.
 		</p>
 	</li>
 	<li>
@@ -84,6 +93,16 @@
 				<p>User Data Saved</p>
 			</li>
 		</ul>
+	</li>
+	<li>
+		<p>
+			<b>(JELLYFIN)</b> Enable the users you want webhook events to be sent for.
+		</p>
+	</li>
+	<li>
+		<p>
+			<b>(JELLYFIN)</b> Enable <code>Send All Properties</code>.
+		</p>
 	</li>
 	<li>
 		<p>

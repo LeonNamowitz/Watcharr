@@ -2,6 +2,43 @@
 
 These changes are awaiting release:
 
+# [4.4.0] - 2026-11-18T17:07:00Z
+
+<img width="500" alt="example of Christopher Nolan's page correctly displaying the movies they have directed." src="./changelog/4.4.0/0.png" />
+
+## Added
+
+- Person:
+  - New filter for department of credit (fixes person pages for non-actors: https://github.com/sbondCo/Watcharr/issues/951).
+  - "Credits" title with a badge displaying total count of credits loaded.
+  - "Known Credits" detail showing count of all credits.
+  - "First Credit" detail showing date of earliest known credit (with link to visit it and tooltip showing the persons age at the time).
+- Activity: Support adding a `note` to activities.
+
+## Changed
+
+- Person: Load credits that match the persons main department first.
+- Activity: Moved count to component `CountBadge` (so it could be used on person page too).
+
+## Fixed
+
+- Person: Show error when loading credits fails instead of infinite loading.
+- Jellyfin: Login for password-less accounts (thanks [@Terence-D] for the patch!).
+- Browser UI: Set `color-scheme` to the theme being used.
+  - As a result, the browser renders the correct theme scroll bars.
+  - As a side effect, we have improved input stylings for dark theme (by making them dark too).
+- Setup/Login: Fix nav logo styling for dark theme.
+- Nav: Fix nav logo text-stroke for chromium (made it smaller so it still looks good on firefox/chrome, chromium text-stroke always seems to be bigger for some reason, so just set it to a middle ground).
+- GHSA-h3h6-g7fm-2v4x (thanks to [@kats1123] for reporting!)
+
+## Maintenance
+
+- ActivityEditor: Refactor date/time options (simplified logic and moved to new DateInput and TimeInput components).
+- Error: Support `string` errors being passed in and new `margin` prop for overriding default style.
+- `.small-scrollbar` style: Remove -webkit-scrollbar styling and just keep the scrollbar-width property since it is supported in chromium now (a long time ago).
+
+# [4.3.0] - 2026-10-24T21:51:00Z
+
 ## Added
 
 - Jellyfin: Automatic tracking via [jellyfin webhook](https://github.com/jellyfin/jellyfin-plugin-webhook).
@@ -14,7 +51,7 @@ These changes are awaiting release:
 - ActivityEditor: Added expandable section for viewing full raw activity.
 - Handbook: A new way for Watcharr to help out when you aren't sure what to do. In beta stages, but the vision is all Watcharr documentation relating to usage/configuring will be directly accessible from where you are doing something that you may want further explanation on.
   - The external documentation site will still exist, but be more for initial install guides.
-  - The new handbook will be accessible as a standalone page, or as small `?` buttons next to certain features that open up the related handbook entry in a popup modal.
+  - The new handbook will be accessible as a standalone page, or as small `help` buttons next to certain features that open up the related handbook entry in a popup modal.
 - Automation: Added season status change hook, which currently supports updating the series top-level status automatically depending on all season statuses.
   - Series is PLANNED & new season set to WATCHING/FINISHED -> Series updated to WATCHING.
   - All seasons in series are completed -> (if show ended: Series updated to FINISHED), (if show is continuing: Series updated to PLANNED).
@@ -44,6 +81,7 @@ These changes are awaiting release:
 - Server Settings: Renamed face menu option from "Settings" to "Server" (since "Settings" is now for user settings page).
 - Gin: Disabled TrustedProxies feature.
 - runUI: Moved the UI server to listen on a unix socket (this adds better separation since the ui server should not be accidentally accessible directly; it's only meant for internal communication).
+- FaceMenu: Increase width by 10px to 150px, so the longer version strings (betas) fit on one line.
 
 ## Fixed
 
@@ -55,6 +93,8 @@ These changes are awaiting release:
 - Search: Don't trim the ending whitespace from query on debounced search (thanks to [@fjacques-2025] in https://github.com/sbondCo/Watcharr/pull/1078).
 - runUI: Fix flow and add scanner.Err check.
 - CleanupImages: Don't delete game images that are still in use (reported by [@fjacques-2025]).
+- GHSA-5g2m-mjff-5hjj (thanks to [@kats1123] for reporting!)
+- LoginJellyfin/LoginPlex: Update auth_token query now only updates auth_token(+2) instead of sending everything up again (also fixes logging in again resetting auto_sync setting to default value).
 
 ## Maintenance
 
@@ -95,6 +135,10 @@ These changes are awaiting release:
 
 - `server_config/environment-variables`: Add `PORT`.
 - `installation/docker-compose`: Added a tip pointing to supported environment variables.
+
+## Etc
+
+- **Package**: [GitHub CR](https://github.com/orgs/sbondCo/packages/container/watcharr/1441074763?tag=v4.3.0) or [Docker Hub](https://hub.docker.com/layers/sbondco/watcharr/v4.3.0/images/sha256-2541a57fa8991ab0081ceac3cdf889e80a4c4f7f50551db68d8b016fc5f54131).
 
 # [4.2.2] - 2026-09-12T21:00:01Z
 
@@ -1910,7 +1954,9 @@ Welcome to Watcharr :popcorn:, hope it is enjoyed and improves anyone's experien
 
 <!-- Version Changelog References (newest first) -->
 
-[Unreleased]: https://github.com/sbondCo/Watcharr/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/sbondCo/Watcharr/compare/v4.4.0...HEAD
+[4.4.0]: https://github.com/sbondCo/Watcharr/compare/v4.3.0...v4.4.0
+[4.3.0]: https://github.com/sbondCo/Watcharr/compare/v4.2.2...v4.3.0
 [4.2.2]: https://github.com/sbondCo/Watcharr/compare/v4.2.1...v4.2.2
 [4.2.1]: https://github.com/sbondCo/Watcharr/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/sbondCo/Watcharr/compare/v4.1.1...v4.2.0
@@ -2023,3 +2069,5 @@ Welcome to Watcharr :popcorn:, hope it is enjoyed and improves anyone's experien
 [@KarpachMarko]: https://github.com/KarpachMarko
 [@LeonNamowitz]: https://github.com/LeonNamowitz
 [@fjacques-2025]: https://github.com/fjacques-2025
+[@kats1123]: https://github.com/kats1123
+[@Terence-D]: https://github.com/Terence-D

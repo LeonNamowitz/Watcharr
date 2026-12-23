@@ -65,15 +65,9 @@
 		ratingStep: owner?.ratingStep,
 	});
 
-	function getCreditsTypeOptions() {
-		const options: string[] = [];
-		const hasActing = credits?.hasActing ?? true;
-		const hasDirecting = credits?.hasDirecting ?? false;
-		if (hasActing) options.push("Acting");
-		if (hasDirecting) options.push("Directing");
-		if (options.length === 0) options.push("Acting");
-		return options;
-	}
+	let creditsTypeOptions = $derived(
+		person?.creditTypes?.length ? person.creditTypes : ["Acting"],
+	);
 
 	$effect(() => {
 		if (personId) fetchPersonData();
@@ -126,14 +120,15 @@
 			}
 
 			const savedState = readPersonPageState(personId, publicOwner?.id);
-			const defaultCreditsType =
-				person?.knownForDepartment?.toLowerCase() === "directing"
-					? "Directing"
-					: "Acting";
+			const pickCreditsType = (type?: string) =>
+				creditsTypeOptions.find((option) => option === type);
 			sortOption =
 				savedState?.sortOption ?? (isPublic ? "ownerRating" : "voteCount");
 			creditFilter = savedState?.creditFilter ?? "all";
-			creditsType = savedState?.creditsType ?? defaultCreditsType;
+			creditsType =
+				pickCreditsType(savedState?.creditsType) ??
+				pickCreditsType(person?.knownForDepartment) ??
+				creditsTypeOptions[0];
 			await updatePersonCredits();
 			sortCredits(sortOption);
 			stateReady = true;
@@ -154,11 +149,6 @@
 			: await req.get<PersonCreditsResponse>(endpoint, {
 					params: { creditsType },
 				});
-		const options = getCreditsTypeOptions();
-		if (!options.includes(creditsType)) {
-			creditsType = options[0];
-			return;
-		}
 		// TMDB movie and tv ids overlap, so the type must match as well.
 		credits.credits = credits.credits?.filter(
 			(value, index, all) =>
@@ -355,9 +345,9 @@
 								<DropDown
 									bind:active={creditsType}
 									placeholder="Acting"
-									options={getCreditsTypeOptions()}
+									options={creditsTypeOptions}
 									isDropDownItem={false}
-									disabled={getCreditsTypeOptions().length < 2}
+									disabled={creditsTypeOptions.length < 2}
 								/>
 							</div>
 						</div>

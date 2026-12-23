@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -119,13 +120,20 @@ func TestPublicPersonRoutesReturnOwnerScopedWatchedData(t *testing.T) {
 	provider := &publicPersonTMDB{
 		person: tmdb.PersonDetails{ID: 7, Name: "Public Actor", ProfilePath: "/actor.jpg"},
 		credits: tmdb.PersonCombinedCredits{
-			Cast: []tmdb.PersonCombinedCreditsCastResult{{
+			ID: 7,
+			Cast: []tmdb.PersonCreditCast{{PersonCredit: tmdb.PersonCredit{
 				ID: 101, Title: "Listed Movie", MediaType: "movie",
-			}},
-			Crew: []tmdb.PersonCombinedCreditsCrewResult{{
-				ID: 202, Title: "Directed Movie", MediaType: "movie",
-				Department: "Directing", Job: "Director",
-			}},
+			}}},
+			Crew: []tmdb.PersonCreditCrew{
+				{
+					PersonCredit: tmdb.PersonCredit{ID: 202, Title: "Directed Movie", MediaType: "movie"},
+					Department:   "Directing", Job: "Director",
+				},
+				{
+					PersonCredit: tmdb.PersonCredit{ID: 303, Title: "Written Movie", MediaType: "movie"},
+					Department:   "Writing", Job: "Writer",
+				},
+			},
 		},
 	}
 	watchedItem := entity.Watched{
@@ -140,6 +148,14 @@ func TestPublicPersonRoutesReturnOwnerScopedWatchedData(t *testing.T) {
 	personRecorder := publicPersonRequest(t, engine, "/api/public/users/1/leon/content/person/7")
 	if personRecorder.Code != http.StatusOK {
 		t.Fatalf("public person status = %d, want 200; body=%s", personRecorder.Code, personRecorder.Body.String())
+	}
+
+	var person domain.PersonDetailsResponse
+	if err := json.Unmarshal(personRecorder.Body.Bytes(), &person); err != nil {
+		t.Fatalf("decode public person: %v", err)
+	}
+	if want := []string{"Acting", "Directing", "Writing"}; !slices.Equal(person.CreditTypes, want) {
+		t.Fatalf("credit types = %v, want %v", person.CreditTypes, want)
 	}
 
 	creditsRecorder := publicPersonRequest(t, engine, "/api/public/users/1/leon/content/person/7/credits?creditsType=acting")
@@ -171,6 +187,15 @@ func TestPublicPersonRoutesReturnOwnerScopedWatchedData(t *testing.T) {
 	}
 	if len(response.Credits) != 1 || response.Credits[0].Name != "Directed Movie" {
 		t.Fatalf("directing credits = %#v", response.Credits)
+	}
+
+	writingRecorder := publicPersonRequest(t, engine, "/api/public/users/1/leon/content/person/7/credits?creditsType=Writing")
+	response = domain.PersonCreditsResponse{}
+	if err := json.Unmarshal(writingRecorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode writing credits: %v", err)
+	}
+	if len(response.Credits) != 1 || response.Credits[0].Name != "Written Movie" {
+		t.Fatalf("writing credits = %#v", response.Credits)
 	}
 }
 
