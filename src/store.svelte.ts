@@ -9,7 +9,7 @@ import type {
 	UserSettings,
 	WLDetailedViewOption,
 } from "./types";
-import type { Notification } from "./lib/util/notify";
+import { notify, type Notification } from "./lib/util/notify";
 import { browser } from "$app/environment";
 import { toggleTheme } from "./lib/util/theme";
 
@@ -427,71 +427,73 @@ if (browser) {
  */
 function rehydrateStore() {
 	console.info("rehydrateStore: Running..");
-	// Restore activeSort
-	const raf = localStorage.getItem("activeFilter");
-	if (raf) {
-		_store.activeSort = JSON.parse(raf);
-		console.debug(
-			"rehydrateStore: Restored activeSort:",
-			$state.snapshot(store.activeSort),
-		);
-	}
-	// Restore activeFilters
-	const filters = localStorage.getItem("activeFilterReal");
-	if (filters) {
-		_store.activeFilters = cloneFilters(JSON.parse(filters));
-		console.debug(
-			"rehydrateStore: Restored activeFilters:",
-			$state.snapshot(store.activeFilters),
-		);
-	}
-	// Restore active watched list preset
-	const activeWatchedListPreset = localStorage.getItem(
-		"activeWatchedListPreset",
-	) as WatchedListPresetId | null;
-	if (activeWatchedListPreset) {
-		_store.activeWatchedListPreset = activeWatchedListPreset;
-		console.debug(
-			"rehydrateStore: Restored activeWatchedListPreset:",
-			$state.snapshot(store.activeWatchedListPreset),
-		);
-	}
-	// Presets are fixed defaults now; discard preferences saved by older versions.
-	localStorage.removeItem("watchedListPresets");
+	restoreSaved("sorting", () => {
+		const saved = readSavedJson("activeFilter");
+		if (saved === undefined) return;
+		_store.activeSort = asStringArray(saved);
+	});
+	restoreSaved("filters", () => {
+		const saved = readSavedJson("activeFilterReal");
+		if (saved === undefined) return;
+		const { type, status, meta } = saved as Partial<Filters>;
+		_store.activeFilters = cloneFilters({
+			type: asStringArray(type ?? []),
+			status: asStringArray(status ?? []),
+			// Filters saved by older versions have no `meta`.
+			meta: meta && typeof meta === "object" ? meta : {},
+		});
+	});
+	restoreSaved("list preset", () => {
+		const preset = localStorage.getItem("activeWatchedListPreset");
+		if (preset && preset in defaultWatchedListPresets) {
+			_store.activeWatchedListPreset = preset as WatchedListPresetId;
+		}
+		// Presets are fixed defaults now; discard preferences saved by older versions.
+		localStorage.removeItem("watchedListPresets");
+	});
 	// After restoring activeSort and activeFilter, set
 	// an initial value for our related query param state.
 	updateSortAndFiltersForQueryParams();
-	// Restore appTheme
-	const theme = localStorage.getItem("theme") as Theme;
-	if (theme) {
+	restoreSaved("theme", () => {
+		// The system default isn't saved.
+		const theme = (localStorage.getItem("theme") as Theme) || "system";
 		_store.appTheme = theme;
 		toggleTheme(theme, false);
-		console.debug(
-			"rehydrateStore: Restored appTheme:",
-			$state.snapshot(store.appTheme),
-		);
-	} else {
-		const defTheme: Theme = "system";
-		_store.appTheme = defTheme;
-		toggleTheme(defTheme, false);
-		console.debug(
-			"rehydrateStore: appTheme hydrated from system default (wont save):",
-			defTheme,
-		);
-	}
-	// Restore wlDetailedView
-	const wlDetailedViewR = localStorage.getItem("wlDetailedView");
-	if (wlDetailedViewR) {
-		const restored = JSON.parse(wlDetailedViewR) as string[];
-		_store.wlDetailedView = restored.map((option) =>
+	});
+	restoreSaved("shown details", () => {
+		const saved = readSavedJson("wlDetailedView");
+		if (saved === undefined) return;
+		_store.wlDetailedView = asStringArray(saved).map((option) =>
 			option === "lastWatched" ? "progress" : option,
 		) as WLDetailedViewOption[];
-		console.debug(
-			"rehydrateStore: Restored wlDetailedView:",
-			$state.snapshot(store.wlDetailedView),
-		);
-	}
-	// Restore highlightSeen (on unless it was turned off)
+	});
+	// On unless it was turned off.
 	_store.highlightSeen = localStorage.getItem("highlightSeen") !== "false";
 	console.info("rehydrateStore: Done.");
+}
+
+/** Keeps the default when a saved value is broken, instead of crashing. */
+function restoreSaved(name: string, restore: () => void) {
+	try {
+		restore();
+	} catch (err) {
+		console.error(`rehydrateStore: Failed to restore ${name}!`, err);
+		notify({
+			type: "error",
+			text: `Failed to restore your saved ${name}!`,
+			time: 10000,
+		});
+	}
+}
+
+function readSavedJson(key: string): unknown {
+	const saved = localStorage.getItem(key);
+	return saved ? JSON.parse(saved) : undefined;
+}
+
+function asStringArray(value: unknown): string[] {
+	if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
+		throw new TypeError("saved value is not a list of strings");
+	}
+	return value;
 }
