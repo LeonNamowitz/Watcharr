@@ -23,7 +23,7 @@
 		{
 			"label": "frontend",
 			"type": "shell",
-			"command": "npm run dev",
+			"command": "npm run dev -- --host",
 			"isBackground": true,
 			"problemMatcher": [],
 			"presentation": { "group": "dev", "panel": "dedicated" }
