@@ -660,6 +660,7 @@ export interface ImportedList {
 	ratingCustomDate?: Date;
 	status?: WatchedStatus;
 	thoughts?: string;
+	playtimeHours?: number;
 	datesWatched?: Date[];
 	activity?: Activity[];
 	watchedEpisodes?: WatchedEpisode[];

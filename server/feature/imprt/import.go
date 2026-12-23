@@ -148,6 +148,7 @@ func (s *Service) SuccessfulImport(
 		wAddReq.TMDBID = props.TmdbID
 	case util.SupportedMediaGame:
 		wAddReq.IGDBID = props.IgdbID
+		wAddReq.PlaytimeHours = ar.PlaytimeHours
 	case util.SupportedMediaBook:
 		wAddReq.OLID = props.OLID
 	default:

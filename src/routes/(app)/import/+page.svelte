@@ -318,6 +318,7 @@
 					t.name = v.game.name;
 					t.year = new Date(v.game.releaseDate)?.getFullYear();
 					t.type = "game";
+					t.playtimeHours = v.playtimeHours;
 					processedGame = true;
 				} else if (v.book) {
 					t.olId = v.book.OLID;

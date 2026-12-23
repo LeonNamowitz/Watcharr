@@ -61,6 +61,7 @@ type ImportRequest struct {
 	RatingCustomDate *time.Time              `json:"ratingCustomDate"`
 	Status           entity.WatchedStatus    `json:"status"`
 	Thoughts         string                  `json:"thoughts"`
+	PlaytimeHours    *uint                   `json:"playtimeHours"` // Only used for games.
 	DatesWatched     []time.Time             `json:"datesWatched"`
 	Activity         []entity.Activity       `json:"activity"`
 	WatchedEpisodes  []entity.WatchedEpisode `json:"watchedEpisodes"`
