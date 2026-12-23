@@ -3,9 +3,11 @@
 		text?: string;
 		title?: string;
 		style?: string;
+		/** If the full text is shown. */
+		extended?: boolean;
 	}
 
-	const { text, title, style }: Props = $props();
+	let { text, title, style, extended = $bindable(false) }: Props = $props();
 
 	const splitText:
 		| {
@@ -29,7 +31,6 @@
 			preview: text,
 		};
 	});
-	let bioExtended = $state(false);
 </script>
 
 <div {style}>
@@ -39,12 +40,12 @@
 		{/if}
 		<p>
 			{splitText.preview}
-			{#if bioExtended}
+			{#if extended}
 				<br /><br />{splitText.rest}
 			{/if}
 			{#if splitText.rest}
-				<button class="plain" onclick={() => (bioExtended = !bioExtended)}>
-					{bioExtended ? "Less" : "More"}
+				<button class="plain" onclick={() => (extended = !extended)}>
+					{extended ? "Less" : "More"}
 				</button>
 			{/if}
 		</p>

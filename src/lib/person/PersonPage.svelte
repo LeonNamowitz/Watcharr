@@ -1,3 +1,18 @@
+<script module lang="ts">
+	import { SvelteMap } from "svelte/reactivity";
+
+	interface SavedPerson {
+		person: PersonDetailsResponse;
+		owner?: PublicUser;
+		credits: PersonCreditsResponse;
+	}
+
+	const MAX_SAVED_PERSONS = 10;
+	// Keep large responses out of SvelteKit's sessionStorage snapshots.
+	const savedPersons = new SvelteMap<string, SavedPerson>();
+	let nextToken = 0;
+</script>
+
 <script lang="ts">
 	import Error from "@/lib/Error.svelte";
 	import Poster from "@/lib/poster/Poster.svelte";
@@ -46,7 +61,10 @@
 	let creditsType = $state("Acting");
 	let credits: PersonCreditsResponse | undefined = $state();
 	let creditFilter: PersonCreditFilter = $state("all");
+	let bioExtended = $state(false);
 	let stateReady = $state(false);
+	/** Used to ignore responses that a newer request or a restore replaced. */
+	let latestRequest = 0;
 
 	let isPublic = $derived(Boolean(publicOwner));
 	/** Authors come from OpenLibrary and have books, instead of TMDB credits. */
@@ -72,6 +90,7 @@
 		if (!publicOwner) return;
 		return publicListChild(publicOwner, publicListDepth);
 	});
+	let pageKey = $derived(`${publicOwner?.id ?? "private"}:${personId}`);
 	let creditsName = $derived(isAuthor ? "books" : "credits");
 	let ownerName = $derived(owner?.username ?? publicOwner?.username ?? "");
 	let ratingSortLabel = $derived(
@@ -115,9 +134,60 @@
 		}
 	});
 
+	/** For page snapshots, so going back returns to the same place. */
+	export function capture() {
+		if (!stateReady || !person || !credits) return null;
+		const token = `${Date.now()}-${nextToken++}`;
+		savedPersons.set(
+			token,
+			$state.snapshot({ person, owner, credits }) as SavedPerson,
+		);
+		while (savedPersons.size > MAX_SAVED_PERSONS) {
+			const oldest = savedPersons.keys().next().value;
+			if (!oldest) break;
+			savedPersons.delete(oldest);
+		}
+		return {
+			key: pageKey,
+			token,
+			scrollY: window.scrollY,
+			sortOption,
+			creditsType,
+			creditFilter,
+			highlightSeenPaused: store.highlightSeenPaused,
+			bioExtended,
+		};
+	}
+
+	export function restore(snapshot: ReturnType<typeof capture>) {
+		if (!snapshot || snapshot.key !== pageKey) return;
+		const saved = savedPersons.get(snapshot.token);
+		if (!saved) return;
+
+		sortOption = snapshot.sortOption;
+		creditsType = snapshot.creditsType;
+		creditFilter = snapshot.creditFilter;
+		store.highlightSeenPaused = snapshot.highlightSeenPaused;
+		bioExtended = snapshot.bioExtended;
+		person = saved.person;
+		owner = saved.owner;
+		credits = saved.credits;
+		pageError = undefined;
+		stateReady = true;
+		// Queued before the posters render, so that PosterList sees the restored
+		// position and skips its animation.
+		requestAnimationFrame(() => window.scrollTo(0, snapshot.scrollY));
+		// The watched state may have been changed on the page we came back from.
+		updatePersonCredits().catch((err) =>
+			console.warn("Refreshing restored credits failed", err),
+		);
+	}
+
 	async function fetchPersonData() {
+		const request = ++latestRequest;
 		try {
 			stateReady = false;
+			bioExtended = false;
 			person = undefined;
 			pageError = undefined;
 			credits = undefined;
@@ -125,7 +195,7 @@
 
 			const path = isAuthor ? `book/author/${personId}` : `person/${personId}`;
 			if (publicOwner) {
-				[person, owner] = await Promise.all([
+				const [newPerson, newOwner] = await Promise.all([
 					noAuthReq.get<PersonDetailsResponse>(
 						`/public/users/${publicOwner.id}/${publicOwner.username}/content/${path}`,
 					),
@@ -133,10 +203,15 @@
 						`/public/users/${publicOwner.id}/${publicOwner.username}`,
 					),
 				]);
+				if (request !== latestRequest) return;
+				person = newPerson;
+				owner = newOwner;
 			} else {
-				person = await req.get<PersonDetailsResponse>(
+				const newPerson = await req.get<PersonDetailsResponse>(
 					isAuthor ? `/${path}` : `/content/${path}`,
 				);
+				if (request !== latestRequest) return;
+				person = newPerson;
 				owner = undefined;
 			}
 
@@ -151,15 +226,16 @@
 				pickCreditsType(savedState?.creditsType) ??
 				pickCreditsType(person?.knownForDepartment) ??
 				creditsTypeOptions[0];
-			await updatePersonCredits();
-			stateReady = true;
+			if (await updatePersonCredits(request)) stateReady = true;
 		} catch (err) {
+			if (request !== latestRequest) return;
 			person = undefined;
 			pageError = err;
 		}
 	}
 
-	async function updatePersonCredits() {
+	/** Returns false if the response was outdated and ignored. */
+	async function updatePersonCredits(request = ++latestRequest) {
 		const path = isAuthor
 			? `book/author/${personId}/works`
 			: `person/${personId}/credits`;
@@ -175,6 +251,7 @@
 			: await req.get<PersonCreditsResponse>(endpoint, {
 					params: { creditsType },
 				});
+		if (request !== latestRequest) return false;
 		// TMDB movie and tv ids overlap, so the type must match as well.
 		response.credits = response.credits?.filter(
 			(value, index, all) =>
@@ -189,6 +266,7 @@
 		// would make them float in twice.
 		credits = response;
 		sortCredits(sortOption);
+		return true;
 	}
 
 	function newestOldestSort(a: Media, b: Media, newestFirst: boolean) {
@@ -307,7 +385,11 @@
 							</a>
 							<span></span>
 						</span>
-						<ExpandableText title="Biography" text={person.biography} />
+						<ExpandableText
+							title="Biography"
+							text={person.biography}
+							bind:extended={bioExtended}
+						/>
 						<div class="detail-info">
 							{#if person.knownForDepartment}
 								<div>
@@ -385,7 +467,7 @@
 										placeholder="Acting"
 										options={creditsTypeOptions}
 										isDropDownItem={false}
-										onChange={updatePersonCredits}
+										onChange={() => updatePersonCredits()}
 										disabled={creditsTypeOptions.length < 2}
 									/>
 								</div>

@@ -38,6 +38,8 @@
 	img {
 		width: 245px;
 		height: 100%;
+		/* Reserve the space until the image loads, so the page does not shift. */
+		aspect-ratio: auto 2 / 3;
 		box-shadow: 0px 0px 14px -4px #000;
 		border-radius: 12px;
 	}
