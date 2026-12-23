@@ -83,7 +83,6 @@ interface Store {
 	serverFeatures: ServerFeatures | undefined;
 	follows: Follow[];
 	wlDetailedView: WLDetailedViewOption[];
-	showListSummary: boolean;
 	tags: Tag[];
 }
 
@@ -105,7 +104,6 @@ const _store: Store = $state({
 	serverFeatures: undefined,
 	follows: [],
 	wlDetailedView: [...defaultWLDetailedView],
-	showListSummary: false,
 	tags: [],
 });
 
@@ -317,16 +315,6 @@ export const store = {
 			console.debug("Store: Removed wlDetailedView");
 		}
 	},
-	/**
-	 * Show the item count and active filters above our lists.
-	 */
-	get showListSummary() {
-		return _store.showListSummary;
-	},
-	set showListSummary(v) {
-		_store.showListSummary = v;
-		localStorage.setItem("showListSummary", v ? "1" : "0");
-	},
 	get tags() {
 		return _store.tags;
 	},
@@ -350,7 +338,6 @@ export const clearAllStores = () => {
 	store.serverFeatures = undefined;
 	store.follows = [];
 	store.wlDetailedView = [...defaultWLDetailedView];
-	store.showListSummary = false;
 	store.tags = [];
 	clearActiveFilters();
 };
@@ -478,6 +465,5 @@ function rehydrateStore() {
 			$state.snapshot(store.wlDetailedView),
 		);
 	}
-	_store.showListSummary = localStorage.getItem("showListSummary") === "1";
 	console.info("rehydrateStore: Done.");
 }

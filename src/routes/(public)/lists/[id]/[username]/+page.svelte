@@ -32,6 +32,7 @@
 	import { page } from "$app/state";
 	import PosterList from "@/lib/poster/PosterList.svelte";
 	import Poster from "@/lib/poster/Poster.svelte";
+	import WatchedListCount from "@/lib/watched/WatchedListCount.svelte";
 	import WatchedListShortcuts from "@/lib/watched/WatchedListShortcuts.svelte";
 	import Error from "@/lib/Error.svelte";
 	import { goto } from "$app/navigation";
@@ -335,6 +336,10 @@
 
 {#if !isSearching}
 	<WatchedListShortcuts showGames={true} />
+	<WatchedListCount
+		totalResults={dataLoader.state.totalResults}
+		hiddenResults={dataLoader.state.hiddenResults}
+	/>
 {/if}
 
 {#if isSearching}
@@ -481,6 +486,8 @@
 		display: flex;
 		width: 100%;
 		justify-content: center;
+		/* Pulls the profile closer to the nav. */
+		margin-top: -16px;
 
 		.inner {
 			display: flex;
@@ -497,6 +504,7 @@
 
 	.logged-out .inner {
 		flex-flow: column;
+		gap: 11px;
 	}
 
 	.logged-out .basic-ctr {
@@ -535,7 +543,8 @@
 		.name-row {
 			display: flex;
 			flex-flow: row;
-			gap: 15px;
+			align-items: center;
+			gap: 12px;
 
 			h2 {
 				overflow: hidden;
@@ -545,6 +554,7 @@
 			.follow {
 				margin-left: auto;
 				display: flex;
+				flex: 0 0 auto;
 				align-items: center;
 				width: 28px;
 				fill: $text-color;
@@ -552,6 +562,7 @@
 		}
 
 		span {
+			margin-top: 8px;
 			font-family: monospace;
 			overflow: hidden;
 			text-overflow: ellipsis;
@@ -588,25 +599,18 @@
 	@media screen and (max-width: 500px) {
 		.content .inner {
 			flex-flow: column;
+			gap: 6px;
 			margin-right: 15px;
 			margin-left: 15px;
 			text-align: center;
 		}
 
 		.basic-ctr .name-row {
-			position: relative;
 			justify-content: center;
 
 			.follow {
-				position: absolute;
-				right: 0;
 				margin-left: 0;
 			}
-		}
-
-		.profile-return.name {
-			justify-content: center;
-			width: 100%;
 		}
 	}
 </style>

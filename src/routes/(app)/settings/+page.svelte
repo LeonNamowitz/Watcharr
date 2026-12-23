@@ -178,21 +178,6 @@
 				/>
 			</Setting>
 
-			<Setting
-				title="List Summary"
-				desc="Show the item count and active filters above your list and tags? Saved on this device only."
-				tag="experimental"
-				row
-			>
-				<Checkbox
-					name="showListSummary"
-					value={store.showListSummary}
-					toggled={(on) => {
-						store.showListSummary = on;
-					}}
-				/>
-			</Setting>
-
 			<RatingSetting />
 
 			<h3>Services</h3>

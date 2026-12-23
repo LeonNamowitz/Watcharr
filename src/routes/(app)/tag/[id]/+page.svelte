@@ -14,7 +14,7 @@
 	import paginatedLoader, {
 		PaginatedLoaderRunFnAction,
 	} from "@/lib/util/paginatedLoader.svelte";
-	import RefinePageTitle from "@/lib/watched/refine/RefinePageTitle.svelte";
+	import WatchedListCount from "@/lib/watched/WatchedListCount.svelte";
 	import { clearActiveFilters, store } from "@/store.svelte.js";
 	import type { Media, PaginationResponse } from "@/types";
 	import { onDestroy, untrack } from "svelte";
@@ -129,13 +129,10 @@
 		</div>
 	</div>
 
-	{#if store.showListSummary}
-		<RefinePageTitle
-			title="Tag"
-			totalResults={dataLoader.state.totalResults}
-			hiddenResults={dataLoader.state.hiddenResults}
-		/>
-	{/if}
+	<WatchedListCount
+		totalResults={dataLoader.state.totalResults}
+		hiddenResults={dataLoader.state.hiddenResults}
+	/>
 
 	<PosterList>
 		{#if dataLoader.state.data?.length > 0}
@@ -221,8 +218,7 @@
 			align-items: center;
 			width: 100%;
 			max-width: 1200px;
-			margin: 20px 30px;
-			margin-top: 0;
+			margin: 0 30px 15px;
 		}
 	}
 
