@@ -433,6 +433,9 @@
 	bind:searchValue={store.searchQuery}
 	onSearch={handleSearch}
 	actions={navActions}
+	onDismissMenu={detailedMenuShown || sortMenuShown || filterMenuShown
+		? closeMenus
+		: undefined}
 	variant="public"
 />
 

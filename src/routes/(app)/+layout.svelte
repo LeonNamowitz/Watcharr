@@ -59,6 +59,15 @@
 	let tagMenuShown = $state(false);
 	let tagOrderEditMode = $state(false);
 	let scroll = window.scrollY;
+	// Reordering tags must not be lost by a stray click.
+	let canDismissMenu = $derived(
+		(subMenuShown ||
+			filterMenuShown ||
+			sortMenuShown ||
+			detailedMenuShown ||
+			tagMenuShown) &&
+			!tagOrderEditMode,
+	);
 	let isSearchPage = $derived(page.route?.id === "/(app)/search");
 	let isStatsPage = $derived(page.route?.id === "/(app)/profile/stats");
 	let isDetailPage = $derived(
@@ -393,6 +402,7 @@
 	bind:searchValue={store.searchQuery}
 	onSearch={handleSearch}
 	actions={navActions}
+	onDismissMenu={canDismissMenu ? closeAllSubMenus : undefined}
 	variant="app"
 />
 

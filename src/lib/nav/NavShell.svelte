@@ -2,6 +2,7 @@
 	import { resolve } from "$app/paths";
 	import { onMount } from "svelte";
 	import type { Snippet } from "svelte";
+	import dismissable from "../attachments/dismissable";
 	import Icon from "../Icon.svelte";
 	import { isTouch } from "../util/helpers";
 
@@ -13,6 +14,8 @@
 		searchValue: string;
 		onSearch: (event: Event) => void;
 		actions: Snippet;
+		/** Closes the open menu. Only set while a menu is open. */
+		onDismissMenu?: () => void;
 		variant: "app" | "public";
 	}
 
@@ -24,6 +27,7 @@
 		searchValue = $bindable(),
 		onSearch,
 		actions,
+		onDismissMenu = undefined,
 		variant,
 	}: Props = $props();
 
@@ -78,7 +82,7 @@
 			/>
 			<Icon i="search" wh={19} />
 		</div>
-		<div class="btns">
+		<div class="btns" {@attach onDismissMenu && dismissable(onDismissMenu)}>
 			{@render actions()}
 		</div>
 	</div>

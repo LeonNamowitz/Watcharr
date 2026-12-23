@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Tag, Watched } from "@/types";
 	import tooltip from "../actions/tooltip";
+	import dismissable from "../attachments/dismissable";
 	import Icon from "../Icon.svelte";
 	import TagMenu from "./TagMenu.svelte";
 	import { tagWatched, untagWatched } from "./api";
@@ -48,7 +49,7 @@
 	}
 </script>
 
-<div>
+<div {@attach menuOpen && dismissable(() => (menuOpen = false))}>
 	<button
 		onclick={() => (menuOpen = !menuOpen)}
 		use:tooltip={{
