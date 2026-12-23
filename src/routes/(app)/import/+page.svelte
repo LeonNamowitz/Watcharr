@@ -319,6 +319,13 @@
 					t.year = new Date(v.game.releaseDate)?.getFullYear();
 					t.type = "game";
 					processedGame = true;
+				} else if (v.book) {
+					t.olId = v.book.OLID;
+					t.name = v.book.Title;
+					t.year = v.book.ReleaseDate
+						? new Date(v.book.ReleaseDate).getFullYear()
+						: undefined;
+					t.type = "book";
 				} else {
 					console.error("processWatcharrFile: Went over invalid item.", v);
 					if (!invalidStructureErrorOccurred) {

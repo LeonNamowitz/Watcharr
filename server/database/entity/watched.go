@@ -40,11 +40,13 @@ type Watched struct {
 	// User-entered playtime for games. Nullable so existing entries and an
 	// explicit value of zero remain distinguishable.
 	PlaytimeHours   *uint            `json:"playtimeHours,omitempty"`
-	UserID          uint             `json:"-" gorm:"uniqueIndex:usernctnidx;uniqueIndex:userngamidx"`
+	UserID          uint             `json:"-" gorm:"uniqueIndex:usernctnidx;uniqueIndex:userngamidx;uniqueIndex:usernbookidx"`
 	ContentID       *int             `json:"-" gorm:"uniqueIndex:usernctnidx"`
 	Content         *Content         `json:"content,omitempty"`
 	GameID          *int             `json:"-" gorm:"uniqueIndex:userngamidx"`
 	Game            *Game            `json:"game,omitempty"`
+	BookID          *uint            `json:"-" gorm:"uniqueIndex:usernbookidx"`
+	Book            *Book            `json:"book,omitempty"`
 	Activity        []Activity       `json:"activity"`
 	WatchedSeasons  []WatchedSeason  `json:"watchedSeasons,omitempty"`  // For shows
 	WatchedEpisodes []WatchedEpisode `json:"watchedEpisodes,omitempty"` // For shows

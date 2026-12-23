@@ -119,6 +119,12 @@
 					GAME
 				</button>
 			{/if}
+			<button
+				class:active={typeIsActive(SearchType.book, "book")}
+				onclick={() => typeClicked(SearchType.book, "book")}
+			>
+				BOOK
+			</button>
 		</div>
 	{/if}
 	<h4 class="norm sm-caps">status</h4>

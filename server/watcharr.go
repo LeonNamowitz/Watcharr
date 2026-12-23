@@ -32,6 +32,7 @@ import (
 	"github.com/sbondCo/Watcharr/feature/activity"
 	"github.com/sbondCo/Watcharr/feature/arr"
 	"github.com/sbondCo/Watcharr/feature/auth"
+	"github.com/sbondCo/Watcharr/feature/book"
 	"github.com/sbondCo/Watcharr/feature/content"
 	"github.com/sbondCo/Watcharr/feature/discover"
 	"github.com/sbondCo/Watcharr/feature/feature"
@@ -56,6 +57,7 @@ import (
 	"github.com/sbondCo/Watcharr/feature/watched/season"
 	"github.com/sbondCo/Watcharr/image"
 	"github.com/sbondCo/Watcharr/logging"
+	"github.com/sbondCo/Watcharr/media/openlibrary"
 	"github.com/sbondCo/Watcharr/media/tmdb"
 	"github.com/sbondCo/Watcharr/router"
 	taskl "github.com/sbondCo/Watcharr/task"
@@ -228,7 +230,8 @@ func main() {
 	api := gine.Group("/api")
 	br := router.NewBaseRouter(db, api, cfg)
 
-	tmdbService := tmdb.NewTMDB(cfg.TMDB_KEY)
+	tmdbService := tmdb.NewTMDB(cfg.TMDB_KEY, cfg.TMDB_READ_ACCESS_TOKEN)
+	openLibraryService := openlibrary.New()
 
 	contentService := content.NewService(db, tmdbService)
 	tmdbService.AddContentProvider(contentService)
@@ -244,10 +247,12 @@ func main() {
 		tmdbService,
 		path.Join(config.DataPath, "cache", "tag-suggestions"),
 	)
+	bookService := book.NewService(db, openLibraryService)
 	watchedService := watched.NewService(
 		db,
 		contentService,
 		gameService,
+		bookService,
 		userService,
 		tagService,
 	)
@@ -296,7 +301,13 @@ func main() {
 	defer statsIGDB.Close()
 	statsService := stats.NewService(db, statsTMDB, statsIGDB)
 	followService := follow.NewService(db)
-	searchService := search.NewService(db, br.Cfg, tmdbService, watchedService)
+	searchService := search.NewService(
+		db,
+		br.Cfg,
+		tmdbService,
+		openLibraryService,
+		watchedService,
+	)
 	discoverService := discover.NewService(db, br.Cfg, tmdbService)
 	importService := imprt.NewService(
 		db,
@@ -330,6 +341,7 @@ func main() {
 	task.NewRouter(br).AddRoutes()
 	tag.NewRouter(br, tagService).AddRoutes()
 	game.NewRouter(br, gameService, watchedService).AddRoutes()
+	book.NewRouter(br, bookService, watchedService).AddRoutes()
 	search.NewRouter(br, searchService, watchedService).AddRoutes()
 	discover.NewRouter(br, discoverService, watchedService).AddRoutes()
 	img.NewRouter(br).AddRoutes()

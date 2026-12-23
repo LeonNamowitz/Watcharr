@@ -61,6 +61,13 @@
 	{/if}
 	<button
 		class="plain"
+		data-active={isActive(SearchType.book)}
+		onclick={() => onChange(SearchType.book)}
+	>
+		<Icon i="book" wh={20} /> Books
+	</button>
+	<button
+		class="plain"
 		data-active={isActive(SearchType.person)}
 		onclick={() => onChange(SearchType.person)}
 	>

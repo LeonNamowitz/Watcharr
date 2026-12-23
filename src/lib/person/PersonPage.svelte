@@ -17,6 +17,8 @@
 	import PosterImage from "@/lib/content/PosterImage.svelte";
 	import ExpandableText from "@/lib/content/ExpandableText.svelte";
 	import { resolve } from "$app/paths";
+	import { authorPhotoUrl, bookCoverUrl } from "@/lib/util/openLibrary";
+	import { isAuthorId, type PersonId } from "./personId";
 	import {
 		backToPublicList,
 		publicListChild,
@@ -29,7 +31,7 @@
 	} from "./personPageState";
 
 	interface Props {
-		personId: number;
+		personId: PersonId;
 		publicOwner?: { id: string; username: string };
 		publicListDepth?: number;
 	}
@@ -46,10 +48,30 @@
 	let stateReady = $state(false);
 
 	let isPublic = $derived(Boolean(publicOwner));
+	/** Authors come from OpenLibrary and have books, instead of TMDB credits. */
+	let isAuthor = $derived(isAuthorId(personId));
+	let backdropSrc = $derived.by(() => {
+		const credit = credits?.credits?.[0];
+		if (isAuthor) {
+			return credit?.extPosterPath
+				? bookCoverUrl(credit.extPosterPath)
+				: undefined;
+		}
+		return credit?.extBackdropPath
+			? `https://www.themoviedb.org/t/p/w1920_and_h800_multi_faces${credit.extBackdropPath}`
+			: undefined;
+	});
+	let posterSrc = $derived.by(() => {
+		if (!person?.extPosterPath) return;
+		return isAuthor
+			? authorPhotoUrl(person.extPosterPath)
+			: `https://image.tmdb.org/t/p/w500${person.extPosterPath}`;
+	});
 	let publicNavigationOwner = $derived.by(() => {
 		if (!publicOwner) return;
 		return publicListChild(publicOwner, publicListDepth);
 	});
+	let creditsName = $derived(isAuthor ? "books" : "credits");
 	let ownerName = $derived(owner?.username ?? publicOwner?.username ?? "");
 	let ratingSortLabel = $derived(
 		isPublic ? `${ownerName || "Owner"}'s rating` : "My rating",
@@ -103,10 +125,11 @@
 			credits = undefined;
 			if (!personId) return;
 
+			const path = isAuthor ? `book/author/${personId}` : `person/${personId}`;
 			if (publicOwner) {
 				[person, owner] = await Promise.all([
 					noAuthReq.get<PersonDetailsResponse>(
-						`/public/users/${publicOwner.id}/${publicOwner.username}/content/person/${personId}`,
+						`/public/users/${publicOwner.id}/${publicOwner.username}/content/${path}`,
 					),
 					noAuthReq.get<PublicUser>(
 						`/public/users/${publicOwner.id}/${publicOwner.username}`,
@@ -114,7 +137,7 @@
 				]);
 			} else {
 				person = await req.get<PersonDetailsResponse>(
-					`/content/person/${personId}`,
+					isAuthor ? `/${path}` : `/content/${path}`,
 				);
 				owner = undefined;
 			}
@@ -139,9 +162,14 @@
 	}
 
 	async function updatePersonCredits() {
+		const path = isAuthor
+			? `book/author/${personId}/works`
+			: `person/${personId}/credits`;
 		const endpoint = publicOwner
-			? `/public/users/${publicOwner.id}/${publicOwner.username}/content/person/${personId}/credits`
-			: `/content/person/${personId}/credits`;
+			? `/public/users/${publicOwner.id}/${publicOwner.username}/content/${path}`
+			: isAuthor
+				? `/${path}`
+				: `/content/${path}`;
 		credits = publicOwner
 			? await noAuthReq.get<PersonCreditsResponse>(endpoint, {
 					params: { creditsType },
@@ -154,7 +182,9 @@
 			(value, index, all) =>
 				all.findIndex(
 					(item) =>
-						item.type === value.type && item.ids.tmdb === value.ids.tmdb,
+						item.type === value.type &&
+						item.ids.tmdb === value.ids.tmdb &&
+						item.ids.ol === value.ids.ol,
 				) === index,
 		);
 	}
@@ -251,18 +281,14 @@
 	{:else if !person}
 		<Spinner />
 	{:else if Object.keys(person).length > 0}
-		{#if credits?.credits?.[0]?.extBackdropPath}
-			<PageBackdrop
-				src={`https://www.themoviedb.org/t/p/w1920_and_h800_multi_faces${credits.credits[0].extBackdropPath}`}
-			/>
+		{#if backdropSrc}
+			<PageBackdrop src={backdropSrc} coverUpBadBackdrop={isAuthor} />
 		{/if}
 		<div class="content">
 			<div class="details-wrap">
 				<div class="details-container">
-					{#if person.extPosterPath}
-						<PosterImage
-							src={`https://image.tmdb.org/t/p/w500${person.extPosterPath}`}
-						/>
+					{#if posterSrc}
+						<PosterImage src={posterSrc} />
 					{/if}
 					<div class="details">
 						<span class="title-container">
@@ -334,23 +360,26 @@
 					<div class="filter-heading">
 						<div>
 							<span class="filter-summary">
-								Showing {visibleCredits.length} of {creditCounts.all} credits.
+								Showing {visibleCredits.length} of {creditCounts.all}
+								{creditsName}.
 							</span>
 						</div>
 					</div>
 					<div class="controls-row">
-						<div class="filter-control">
-							<span class="control-label">Credit type</span>
-							<div class="dropdown-wrap">
-								<DropDown
-									bind:active={creditsType}
-									placeholder="Acting"
-									options={creditsTypeOptions}
-									isDropDownItem={false}
-									disabled={creditsTypeOptions.length < 2}
-								/>
+						{#if !isAuthor}
+							<div class="filter-control">
+								<span class="control-label">Credit type</span>
+								<div class="dropdown-wrap">
+									<DropDown
+										bind:active={creditsType}
+										placeholder="Acting"
+										options={creditsTypeOptions}
+										isDropDownItem={false}
+										disabled={creditsTypeOptions.length < 2}
+									/>
+								</div>
 							</div>
-						</div>
+						{/if}
 						<div class="filter-control sort-control">
 							<span class="control-label">Sort by</span>
 							<div class="dropdown-wrap">
@@ -370,8 +399,8 @@
 							aria-pressed={creditFilter === "all"}
 							onclick={() => (creditFilter = "all")}
 						>
-							<Icon i="film" wh={17} />
-							<span>All credits</span>
+							<Icon i={isAuthor ? "book" : "film"} wh={17} />
+							<span>All {creditsName}</span>
 							<strong>{creditCounts.all}</strong>
 						</button>
 						<button
@@ -381,7 +410,7 @@
 							onclick={() => (creditFilter = "watched")}
 						>
 							<Icon i="check" wh={17} />
-							<span>Watched</span>
+							<span>{isAuthor ? "Read" : "Watched"}</span>
 							<strong>{creditCounts.watched}</strong>
 						</button>
 						<button
@@ -409,7 +438,7 @@
 				{#if visibleCredits.length > 0}
 					<div class="page">
 						<PosterList>
-							{#each credits.credits as credit, index (`${index}-${credit.ids.tmdb}`)}
+							{#each credits.credits as credit, index (`${index}-${credit.ids.tmdb ?? credit.ids.ol}`)}
 								<Poster
 									media={credit}
 									bind:watched={credits.credits[index].watched}
@@ -426,17 +455,17 @@
 				{:else}
 					<div class="no-credits-message filtered-empty">
 						<Icon i="filter-circle" wh={80} />
-						<h2 class="norm">No credits in this view</h2>
+						<h2 class="norm">No {creditsName} in this view</h2>
 						<h4 class="norm">
-							Try another view to see more of {person.name}'s credits.
+							Try another view to see more of {person.name}'s {creditsName}.
 						</h4>
 					</div>
 				{/if}
 			{:else}
 				<div class="no-credits-message">
 					<Icon i="star" wh={80} />
-					<h2 class="norm">We found no credits!</h2>
-					<h4 class="norm">It seems that this person has no credits.</h4>
+					<h2 class="norm">We found no {creditsName}!</h2>
+					<h4 class="norm">It seems that this person has no {creditsName}.</h4>
 				</div>
 			{/if}
 		{:else}

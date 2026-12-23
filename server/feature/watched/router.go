@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/sbondCo/Watcharr/domain"
 	"github.com/sbondCo/Watcharr/feature/auth/authmiddleware"
+	"github.com/sbondCo/Watcharr/media/openlibrary"
 	"github.com/sbondCo/Watcharr/router"
 	"github.com/sbondCo/Watcharr/util"
 )
@@ -124,23 +125,28 @@ func (r *Router) GetPublicWatchedItem(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "invalid user id"})
 		return
 	}
-	mediaId, err := strconv.ParseUint(c.Param("mediaId"), 10, 64)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "invalid media id"})
+	mediaId := c.Param("mediaId")
+	mediaType := util.SupportedMedia(c.Param("type"))
+	switch mediaType {
+	case util.SupportedMediaMovie,
+		util.SupportedMediaShow,
+		util.SupportedMediaGame:
+		_, err = strconv.ParseUint(mediaId, 10, 64)
+	case util.SupportedMediaBook:
+		err = openlibrary.ValidateWorkID(mediaId)
+	default:
+		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "unsupported media type"})
 		return
 	}
-	mediaType := util.SupportedMedia(c.Param("type"))
-	if mediaType != util.SupportedMediaMovie &&
-		mediaType != util.SupportedMediaShow &&
-		mediaType != util.SupportedMediaGame {
-		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "unsupported media type"})
+	if err != nil {
+		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "invalid media id"})
 		return
 	}
 
 	watchedItem, thoughtsPublic, err := r.s.GetPublicWatchedItem(
 		uint(userId),
 		c.Param("username"),
-		uint(mediaId),
+		mediaId,
 		mediaType,
 	)
 	if err != nil {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Watched, WatchedStatus } from "@/types";
+	import type { SupportedMedia, Watched, WatchedStatus } from "@/types";
 	import Rating from "../rating/Rating.svelte";
 	import Status from "../Status.svelte";
 	import MyThoughts from "./MyThoughts.svelte";
@@ -8,6 +8,7 @@
 
 	interface Props {
 		watched?: Watched;
+		type: SupportedMedia;
 		contentTitle?: string;
 		onRatingChanged: (newRating: number) => Promise<boolean>;
 		onStatusChanged: (newStatus: WatchedStatus) => Promise<boolean>;
@@ -17,6 +18,7 @@
 
 	let {
 		watched,
+		type,
 		contentTitle,
 		onRatingChanged,
 		onStatusChanged,
@@ -25,12 +27,16 @@
 	}: Props = $props();
 
 	let lastSeen = $derived(formatDateDDMMYYYY(watched?.lastSeen));
+	let playsLabel = $derived.by(() => {
+		const label = type === "book" ? "Read" : "Play";
+		return (watched?.plays ?? 0) > 1 ? `${label}s` : label;
+	});
 	let lastSeenLabel = $derived(onPlaytimeChanged ? "Last" : "Last");
 </script>
 
 <div class="review">
 	<Rating rating={watched?.rating} onChange={onRatingChanged} />
-	<Status status={watched?.status} onChange={onStatusChanged} />
+	<Status {type} status={watched?.status} onChange={onStatusChanged} />
 	{#if watched}
 		{#if onPlaytimeChanged}
 			<Playtime hours={watched.playtimeHours} onChange={onPlaytimeChanged} />
@@ -45,7 +51,7 @@
 				{#if typeof watched.plays == "number" && watched.plays > 0}
 					<span>
 						{watched.plays}
-						{watched.plays > 1 ? "Plays" : "Play"}
+						{playsLabel}
 					</span>
 				{/if}
 				{#if lastSeen}

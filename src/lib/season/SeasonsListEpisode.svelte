@@ -13,7 +13,7 @@
 	import { onMount } from "svelte";
 	import {
 		toRelativeDate,
-		toUnderstandableStatus,
+		statusToReadable,
 		watchedStatuses,
 	} from "../util/helpers";
 
@@ -173,13 +173,13 @@
 	{#if readOnly && we}
 		<div
 			class="public-progress"
-			title={`List owner's episode status: ${toUnderstandableStatus(we.status, false)}${we.rating ? `, rated ${we.rating}/10` : ""}`}
+			title={`List owner's episode status: ${statusToReadable(we.status, "tv")}${we.rating ? `, rated ${we.rating}/10` : ""}`}
 		>
 			<span class="owner-status {we.status.toLowerCase()}">
 				<Icon i={watchedStatuses[we.status]} wh={18} />
 			</span>
 			<span class="sr-only">
-				List owner's episode status: {toUnderstandableStatus(we.status, false)}
+				List owner's episode status: {statusToReadable(we.status, "tv")}
 			</span>
 			{#if we.rating}
 				<span class="owner-rating">{we.rating}/10</span>
@@ -204,6 +204,7 @@
 					handleStatusClick={(t) => handleStatusClick(t)}
 					minimal={true}
 					direction="bot"
+					type="tv"
 				/>
 			</div>
 		</div>

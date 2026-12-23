@@ -26,7 +26,7 @@ func (p *publicGameWatchedProvider) UpdateWatchedLastViewedSeason(uint, uint, in
 	return nil
 }
 
-func (p *publicGameWatchedProvider) GetWatchedItemBySupportedMediaId(uint, uint, util.SupportedMedia) (entity.Watched, error) {
+func (p *publicGameWatchedProvider) GetWatchedItemBySupportedMediaId(uint, string, util.SupportedMedia) (entity.Watched, error) {
 	return entity.Watched{}, nil
 }
 
@@ -34,7 +34,7 @@ func (p *publicGameWatchedProvider) GetWatchedItemsBySupportedMediaIds(uint, []a
 	return nil, nil
 }
 
-func (p *publicGameWatchedProvider) GetOptionalPublicWatchedItem(uint, string, uint, util.SupportedMedia) (*entity.Watched, bool, error) {
+func (p *publicGameWatchedProvider) GetOptionalPublicWatchedItem(uint, string, string, util.SupportedMedia) (*entity.Watched, bool, error) {
 	p.optionalCalled = true
 	return nil, true, nil
 }

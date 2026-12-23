@@ -24,7 +24,11 @@
 	let reviewRevealed = $state(false);
 	let lastSeen = $derived(formatDateDDMMYYYY(watched.lastSeen));
 	let lastSeenDateLabel = $derived(
-		mediaType === "game" ? "Last played" : "Last seen",
+		mediaType === "game"
+			? "Last played"
+			: mediaType === "book"
+				? "Last read"
+				: "Last seen",
 	);
 
 	let statusLabel = $derived(toPublicStatusLabel(watched.status, mediaType));
@@ -103,7 +107,7 @@
 	{#if typeof watched.plays === "number" && watched.plays > 0}
 		<div class="plays">
 			{watched.plays}
-			{watched.plays > 1 ? "Plays" : "Play"}
+			{mediaType === "book" ? "Read" : "Play"}{watched.plays > 1 ? "s" : ""}
 		</div>
 	{/if}
 </div>

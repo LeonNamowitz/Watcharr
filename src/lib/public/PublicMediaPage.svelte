@@ -19,6 +19,7 @@
 	import { MediaStatusShow } from "@/lib/types/mediaStatus";
 	import { noAuthReq } from "@/lib/util/api";
 	import { getTopCrew } from "@/lib/util/helpers";
+	import { bookCoverUrl } from "@/lib/util/openLibrary";
 	import {
 		backToPublicList,
 		publicListChild,
@@ -48,7 +49,7 @@
 	let pageError: unknown | undefined = $state();
 
 	let supportedType = $derived(
-		(["movie", "tv", "game"] as string[]).includes(mediaType)
+		(["movie", "tv", "game", "book"] as string[]).includes(mediaType)
 			? (mediaType as SupportedMedia)
 			: undefined,
 	);
@@ -66,14 +67,26 @@
 	let lastSeenSeason = $derived(
 		toPublicLastSeenSeason(media?.watched?.watchingSeason),
 	);
+	let ratingSource = $derived.by(() => {
+		switch (supportedType) {
+			case "game":
+				return "IGDB";
+			case "book":
+				return "OpenLibrary";
+			default:
+				return "TMDB";
+		}
+	});
 	let posterSrc = $derived.by(() => {
 		if (!media?.extPosterPath || !supportedType) return;
+		if (supportedType === "book") return bookCoverUrl(media.extPosterPath);
 		return supportedType === "game"
 			? `https://images.igdb.com/igdb/image/upload/t_cover_big/${media.extPosterPath}.jpg`
 			: `https://image.tmdb.org/t/p/w500${media.extPosterPath}`;
 	});
 	let backdropSrc = $derived.by(() => {
 		if (!media || !supportedType) return;
+		if (supportedType === "book") return posterSrc;
 		if (supportedType === "game") {
 			const path = media.extBackdropPath || media.extPosterPath;
 			return path
@@ -137,7 +150,10 @@
 	<Spinner />
 {:else}
 	{#if backdropSrc}
-		<PageBackdrop src={backdropSrc} />
+		<PageBackdrop
+			src={backdropSrc}
+			coverUpBadBackdrop={supportedType === "book"}
+		/>
 	{/if}
 	<div>
 		<div class="content">
@@ -161,7 +177,7 @@
 								: undefined}
 							voteAverage={media.rating}
 							voteCount={media.ratingCount}
-							ratingSource={supportedType === "game" ? "IGDB" : "TMDB"}
+							{ratingSource}
 						/>
 
 						<span class="quick-info">
@@ -210,7 +226,7 @@
 				/>
 			{:else}
 				<div class="not-on-list">
-					<Icon i="film" wh={22} />
+					<Icon i={supportedType === "book" ? "book" : "film"} wh={22} />
 					<span>Not on {ownerName}'s list</span>
 				</div>
 			{/if}
@@ -244,6 +260,20 @@
 				{/await}
 			{/if}
 
+			{#if supportedType === "book" && media.authors?.length}
+				<HorizontalList title="Authors">
+					{#each media.authors as author (author.id)}
+						<PersonPoster
+							id={author.id}
+							name={author.name}
+							path={undefined}
+							zoomOnHover={false}
+							{publicListOwner}
+						/>
+					{/each}
+				</HorizontalList>
+			{/if}
+
 			{#if similarOnList.length > 0}
 				<SimilarContent
 					similar={similarOnList}
@@ -255,6 +285,7 @@
 			{#if media.watched}
 				<Activity
 					activity={media.watched.activity}
+					type={supportedType}
 					readOnly={true}
 					title={`${ownerName}'s activity`}
 					emptyText={`${ownerName} has no activity for this item.`}

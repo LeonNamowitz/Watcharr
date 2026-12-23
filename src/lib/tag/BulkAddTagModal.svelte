@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from "$app/paths";
+	import { bookCoverUrl } from "@/lib/util/openLibrary";
 	import { onMount } from "svelte";
 	import { SvelteSet } from "svelte/reactivity";
 	import Modal from "../Modal.svelte";
@@ -161,6 +162,9 @@
 		if (media.type === MediaTypeE.igdbGame) {
 			return `https://images.igdb.com/igdb/image/upload/t_cover_big/${media.extPosterPath}.jpg`;
 		}
+		if (media.type === MediaTypeE.olWork) {
+			return bookCoverUrl(media.extPosterPath);
+		}
 	}
 
 	function mediaTypeLabel(candidate: TagCandidate) {
@@ -171,6 +175,8 @@
 				return "TV";
 			case MediaTypeE.igdbGame:
 				return "Game";
+			case MediaTypeE.olWork:
+				return "Book";
 			default:
 				return "Media";
 		}
@@ -201,6 +207,10 @@
 				return media.ids.igdb
 					? resolve("/(app)/game/[id]", { id: String(media.ids.igdb) })
 					: undefined;
+			case MediaTypeE.olWork:
+				return media.ids.ol
+					? resolve("/(app)/book/[id]", { id: media.ids.ol })
+					: undefined;
 		}
 	}
 
@@ -208,6 +218,9 @@
 		const media = candidate.media;
 		if (media.type === MediaTypeE.igdbGame && media.ids.igdb) {
 			return `IGDB #${media.ids.igdb}`;
+		}
+		if (media.type === MediaTypeE.olWork && media.ids.ol) {
+			return `OpenLibrary #${media.ids.ol}`;
 		}
 		if (
 			(media.type === MediaTypeE.tmdbMovie ||

@@ -21,10 +21,10 @@ import (
 
 type WatchedProvider interface {
 	UpdateWatchedLastViewedSeason(userId uint, id uint, seasonNum int) error
-	GetWatchedItemBySupportedMediaId(userId uint, id uint, t util.SupportedMedia) (entity.Watched, error)
+	GetWatchedItemBySupportedMediaId(userId uint, id string, t util.SupportedMedia) (entity.Watched, error)
 	GetWatchedItemsBySupportedMediaIds(userId uint, c []addedtocontent.IdToTypePair) ([]entity.Watched, error)
-	GetPublicWatchedItem(userId uint, username string, mediaId uint, mediaType util.SupportedMedia) (entity.Watched, bool, error)
-	GetOptionalPublicWatchedItem(userId uint, username string, mediaId uint, mediaType util.SupportedMedia) (*entity.Watched, bool, error)
+	GetPublicWatchedItem(userId uint, username string, mediaId string, mediaType util.SupportedMedia) (entity.Watched, bool, error)
+	GetOptionalPublicWatchedItem(userId uint, username string, mediaId string, mediaType util.SupportedMedia) (*entity.Watched, bool, error)
 	ValidatePublicWatchedList(userId uint, username string) error
 }
 
@@ -141,7 +141,7 @@ func (r *Router) getOptionalPublicOwnerWatched(c *gin.Context, mediaType util.Su
 	watched, thoughtsPublic, err := r.wp.GetOptionalPublicWatchedItem(
 		uint(userId),
 		c.Param("username"),
-		uint(mediaId),
+		strconv.FormatUint(mediaId, 10),
 		mediaType,
 	)
 	return uint(userId), watched, thoughtsPublic, err

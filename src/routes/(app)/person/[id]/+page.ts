@@ -1,14 +1,10 @@
 import { error } from "@sveltejs/kit";
+import { parsePersonId } from "@/lib/person/personId";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ params }) => {
-	const { id } = params;
+	const personId = parsePersonId(params.id);
+	if (!personId) error(400, "Invalid person ID");
 
-	if (!id) {
-		error(400);
-	}
-
-	return {
-		personId: Number(id),
-	};
+	return { personId };
 }) satisfies PageLoad;

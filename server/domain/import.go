@@ -15,6 +15,7 @@ const (
 	ImportContentTypeShow        ImportContentType = "tv"
 	ImportContentTypeShowEpisode ImportContentType = "tv_episode"
 	ImportContentTypeGame        ImportContentType = "game"
+	ImportContentTypeBook        ImportContentType = "book"
 )
 
 func ImportContentTypeToSearchType(t ImportContentType) SearchType {
@@ -25,6 +26,8 @@ func ImportContentTypeToSearchType(t ImportContentType) SearchType {
 		return SearchTypeShow
 	case ImportContentTypeGame:
 		return SearchTypeGame
+	case ImportContentTypeBook:
+		return SearchTypeBook
 	}
 	// Empty string should be caught as an error.
 	return ""
@@ -49,6 +52,7 @@ type ImportRequest struct {
 	TmdbID int    `json:"tmdbId"`
 	ImdbID string `json:"imdbId"`
 	IgdbID int    `json:"igdbId"`
+	OLID   string `json:"olId"`
 
 	Name             string                  `json:"name"`
 	Year             int                     `json:"year"`
@@ -68,6 +72,7 @@ type ImportRequest struct {
 type SuccessfulImportProps struct {
 	TmdbID      int
 	IgdbID      int
+	OLID        string
 	ContentType util.SupportedMedia
 }
 
@@ -78,6 +83,8 @@ func NewSuccessfulImportPropsFromMedia(m *Media) (SuccessfulImportProps, error) 
 		p.TmdbID = m.IDs.TMDB
 	case util.SupportedMediaGame:
 		p.IgdbID = m.IDs.IGDB
+	case util.SupportedMediaBook:
+		p.OLID = m.IDs.OL
 	default:
 		return p, errors.New("unsupported content type on media")
 	}

@@ -66,13 +66,17 @@
 	);
 	let isGlobalSearch = $derived(isSearching && searchScope === "all");
 	let globalSource = $derived.by(() => {
-		if (searchTypes.length === 1 && searchTypes[0] === SearchType.game) {
-			return "IGDB";
+		const searches = (...types: SelectableSearchType[]) =>
+			searchTypes.length === 0 ||
+			types.some((type) => searchTypes.includes(type));
+		const sources: string[] = [];
+		if (searches(SearchType.movie, SearchType.show, SearchType.person)) {
+			sources.push("TMDB");
 		}
-		if (searchTypes.length === 0 || searchTypes.includes(SearchType.game)) {
-			return "TMDB and IGDB";
-		}
-		return "TMDB";
+		if (searches(SearchType.game)) sources.push("IGDB");
+		if (searches(SearchType.book)) sources.push("OpenLibrary");
+		const last = sources.pop();
+		return sources.length > 0 ? `${sources.join(", ")} and ${last}` : last;
 	});
 	let followBtnDisabled = $state(false);
 	let user: PublicUser | undefined = $state();

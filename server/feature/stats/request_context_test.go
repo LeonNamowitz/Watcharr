@@ -181,7 +181,7 @@ func TestStatsCancellationStopsEnrichmentQueueAndHTTP(t *testing.T) {
 		stopped <- struct{}{}
 		return nil, r.Context().Err()
 	})}
-	cache := NewCachedTMDBProvider(tmdb.NewTMDB("test"), t.TempDir())
+	cache := NewCachedTMDBProvider(tmdb.NewTMDB("test", ""), t.TempDir())
 	defer cache.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

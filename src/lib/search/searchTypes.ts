@@ -1,12 +1,17 @@
 import { SearchType } from "@/types";
 
 export type SelectableSearchType =
-	SearchType.movie | SearchType.show | SearchType.game | SearchType.person;
+	| SearchType.movie
+	| SearchType.show
+	| SearchType.game
+	| SearchType.book
+	| SearchType.person;
 
 const mediaSearchTypes: SelectableSearchType[] = [
 	SearchType.movie,
 	SearchType.show,
 	SearchType.game,
+	SearchType.book,
 ];
 
 export function parseSearchTypes(value: string | null): SelectableSearchType[] {
@@ -19,6 +24,7 @@ export function parseSearchTypes(value: string | null): SelectableSearchType[] {
 				SearchType.movie,
 				SearchType.show,
 				SearchType.game,
+				SearchType.book,
 				SearchType.person,
 			].includes(type as SearchType),
 		);

@@ -24,6 +24,7 @@
 	import Icon from "../Icon.svelte";
 	import PublicPosterDetails from "@/lib/public/PublicPosterDetails.svelte";
 	import type { RatingSettings } from "@/lib/rating/helpers";
+	import { bookCoverUrl } from "@/lib/util/openLibrary";
 	import {
 		gotoResolved,
 		type PublicListNavigation,
@@ -107,11 +108,11 @@
 
 	const meta:
 		| {
-				id: number | undefined;
+				id: number | string | undefined;
 				type: SupportedMedia;
 		  }
 		| undefined = $derived.by(() => {
-		let id: number | undefined;
+		let id: number | string | undefined;
 		let type: SupportedMedia;
 		switch (media.type) {
 			case MediaTypeE.tmdbMovie:
@@ -125,6 +126,10 @@
 			case MediaTypeE.igdbGame:
 				id = media.ids.igdb;
 				type = "game";
+				break;
+			case MediaTypeE.olWork:
+				id = media.ids.ol;
+				type = "book";
 				break;
 			default:
 				return;
@@ -159,6 +164,8 @@
 			return `https://image.tmdb.org/t/p/w500${media.extPosterPath}`;
 		} else if (media.type == MediaTypeE.igdbGame) {
 			return `https://images.igdb.com/igdb/image/upload/t_cover_big/${media.extPosterPath}.jpg`;
+		} else if (media.type == MediaTypeE.olWork) {
+			return bookCoverUrl(media.extPosterPath);
 		}
 	});
 	const poster = $derived(
@@ -189,6 +196,8 @@
 				return resolve("/(app)/tv/[id]", { id: String(meta.id) });
 			case "game":
 				return resolve("/(app)/game/[id]", { id: String(meta.id) });
+			case "book":
+				return resolve("/(app)/book/[id]", { id: String(meta.id) });
 		}
 	});
 	const year = $derived(
@@ -398,6 +407,7 @@
 				loading="lazy"
 				src={poster}
 				alt=""
+				class:book={meta?.type === "book"}
 				onload={() => {
 					loadedPoster = poster;
 				}}
@@ -451,7 +461,7 @@
 				<span>{media.summary}</span>
 			</a>
 
-			{#if !hideButtons}
+			{#if !hideButtons && meta}
 				<div class="buttons">
 					<PosterRating
 						rating={watched?.rating}
@@ -462,6 +472,7 @@
 						status={watched?.status}
 						{handleStatusClick}
 						{disableInteraction}
+						type={meta.type}
 					/>
 				</div>
 			{/if}
@@ -554,6 +565,11 @@
 		img {
 			width: 100%;
 			height: 100%;
+
+			/* Book covers come in all shapes. */
+			&.book {
+				object-fit: cover;
+			}
 		}
 
 		&.details-shown .img-loader {

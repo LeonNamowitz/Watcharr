@@ -16,7 +16,7 @@ func TestUpdateWatchedPreservesReplayAndMultipleActivities(t *testing.T) {
 	mustCreate(t, db.Create(&game).Error)
 	watched := entity.Watched{UserID: user.ID, GameID: &game.ID, Status: entity.FINISHED}
 	mustCreate(t, db.Create(&watched).Error)
-	service := NewService(db, nil, nil, nil, nil)
+	service := NewService(db, nil, nil, nil, nil, nil)
 	hours := uint(12)
 	response, err := service.UpdateWatched(user.ID, watched.ID, domain.WatchedUpdateRequest{
 		Status: entity.FINISHED, Rating: 8.5, PlaytimeHours: &hours,

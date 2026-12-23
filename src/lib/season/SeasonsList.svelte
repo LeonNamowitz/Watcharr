@@ -14,7 +14,7 @@
 	import { notify } from "@/lib/util/notify";
 	import PosterRating from "@/lib/poster/PosterRating.svelte";
 	import Icon from "@/lib/Icon.svelte";
-	import { toUnderstandableStatus, watchedStatuses } from "@/lib/util/helpers";
+	import { statusToReadable, watchedStatuses } from "@/lib/util/helpers";
 	import { removeWatchedSeason, updateWatchedSeason } from "./api";
 	import { onMount } from "svelte";
 	import type { RatingSettings } from "@/lib/rating/helpers";
@@ -190,10 +190,7 @@
 								<Icon i={watchedStatuses[status]} />
 								{#if readOnly}
 									<span class="sr-only">
-										List owner's season status: {toUnderstandableStatus(
-											status,
-											false,
-										)}
+										List owner's season status: {statusToReadable(status, "tv")}
 									</span>
 								{/if}
 							</div>
@@ -243,9 +240,9 @@
 								{#if readOnly && ws}
 									<Icon i={watchedStatuses[ws.status]} wh={38} />
 									<span class="sr-only">
-										List owner's season status: {toUnderstandableStatus(
+										List owner's season status: {statusToReadable(
 											ws.status,
-											false,
+											"tv",
 										)}
 									</span>
 								{:else}
@@ -257,6 +254,7 @@
 										direction="bot"
 										width="100%"
 										small
+										type="tv"
 									/>
 								{/if}
 							</div>

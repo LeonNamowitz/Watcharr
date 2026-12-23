@@ -4,8 +4,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jinzhu/copier"
@@ -18,7 +20,7 @@ import (
 )
 
 type WatchedProvider interface {
-	GetWatchedItemBySupportedMediaId(userId uint, id uint, t util.SupportedMedia) (entity.Watched, error)
+	GetWatchedItemBySupportedMediaId(userId uint, id string, t util.SupportedMedia) (entity.Watched, error)
 	GetWatchedItemsBySupportedMediaIds(userId uint, c []addedtocontent.IdToTypePair) ([]entity.Watched, error)
 	GetWatchedPage(userId uint, pp util.PaginationParams, wr domain.WatchedGetPageRequest, extraProps *domain.WatchedGetPageExtraProps) (util.PaginationResponse[entity.Watched, util.None], error)
 	ValidatePublicWatchedList(userId uint, username string) error
@@ -42,13 +44,20 @@ func NewRouter(br *router.BaseRouter, service SearchProvider, watchedProvider Wa
 	}
 }
 
+const (
+	// Books shown when searching all media types at once.
+	multiSearchMaxBooks = 10
+	// How long a search of all media types may wait for books.
+	multiSearchBooksTimeout = 5 * time.Second
+)
+
 func parseSearchTypes(value string) ([]domain.SearchType, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" || value == string(domain.SearchTypeMulti) {
 		return nil, true
 	}
 
-	searchTypes := make([]domain.SearchType, 0, 3)
+	searchTypes := make([]domain.SearchType, 0, 4)
 	seen := make(map[domain.SearchType]bool)
 	for _, rawType := range strings.Split(value, ",") {
 		var searchType domain.SearchType
@@ -61,6 +70,8 @@ func parseSearchTypes(value string) ([]domain.SearchType, bool) {
 			searchType = domain.SearchTypePerson
 		case string(domain.SearchTypeGame):
 			searchType = domain.SearchTypeGame
+		case string(domain.SearchTypeBook):
+			searchType = domain.SearchTypeBook
 		default:
 			return nil, false
 		}
@@ -86,6 +97,8 @@ func watchedTypesForSearchTypes(searchTypes []domain.SearchType) []util.Supporte
 			filterTypes = append(filterTypes, util.SupportedMediaShow)
 		case domain.SearchTypeGame:
 			filterTypes = append(filterTypes, util.SupportedMediaGame)
+		case domain.SearchTypeBook:
+			filterTypes = append(filterTypes, util.SupportedMediaBook)
 		}
 	}
 	return filterTypes
@@ -130,6 +143,8 @@ func mediaMatchesSearchType(mediaType domain.MediaType, searchType domain.Search
 		return mediaType == domain.MediaTypeTMDBPerson
 	case domain.SearchTypeGame:
 		return mediaType == domain.MediaTypeIGDBGame
+	case domain.SearchTypeBook:
+		return mediaType == domain.MediaTypeOLWork
 	default:
 		return true
 	}
@@ -264,7 +279,7 @@ func (r *Router) getGlobalSearch(
 		return domain.SearchResponse{}, errors.New("search is unavailable")
 	}
 	if len(searchTypes) == 0 {
-		searchTypes = []domain.SearchType{domain.SearchTypeMulti}
+		return r.getMultiSearch(query, pp, userID)
 	}
 	if len(searchTypes) == 1 {
 		response, err := r.service.Search(domain.SearchRequest{
@@ -293,6 +308,57 @@ func (r *Router) getGlobalSearch(
 		responses = append(responses, filterSearchResponse(response, searchType))
 	}
 	return mergeSearchResponses(responses, pp), nil
+}
+
+// Search every media type at once. The multi search covers movies, shows,
+// people and games, so books are added to the end of its first page here.
+//
+// Books are optional: OpenLibrary can be slow or down, which must not take the
+// other results with it.
+func (r *Router) getMultiSearch(
+	query string,
+	pp util.PaginationParams,
+	userID uint,
+) (domain.SearchResponse, error) {
+	var books chan []domain.Media
+	if pp.Page <= 1 {
+		// Buffered so a search we stopped waiting for can still finish.
+		books = make(chan []domain.Media, 1)
+		go func() {
+			response, err := r.service.Search(domain.SearchRequest{
+				Type:  domain.SearchTypeBook,
+				Query: query,
+			}, pp, userID)
+			if err != nil {
+				slog.Error("getMultiSearch: Book search failed.", "error", err)
+			}
+			books <- filterSearchResponse(response, domain.SearchTypeBook).Results
+		}()
+	}
+	timeout := time.After(multiSearchBooksTimeout)
+
+	response, err := r.service.Search(domain.SearchRequest{
+		Type:  domain.SearchTypeMulti,
+		Query: query,
+	}, pp, userID)
+	if err != nil || books == nil {
+		return response, err
+	}
+
+	select {
+	case results := <-books:
+		if len(results) > multiSearchMaxBooks {
+			results = results[:multiSearchMaxBooks]
+		}
+		if len(results) > 0 {
+			response.Results = append(slices.Clone(response.Results), results...)
+			response.TotalResults += int64(len(results))
+			response.TotalPages = max(response.TotalPages, 1)
+		}
+	case <-timeout:
+		slog.Warn("getMultiSearch: Book search took too long, skipping it.")
+	}
+	return response, nil
 }
 
 func (r *Router) getScopedSearch(
@@ -392,7 +458,8 @@ func (r *Router) getPublicFullSearch(
 		switch result.Type {
 		case domain.MediaTypeTMDBMovie,
 			domain.MediaTypeTMDBShow,
-			domain.MediaTypeIGDBGame:
+			domain.MediaTypeIGDBGame,
+			domain.MediaTypeOLWork:
 			ownerContent = append(ownerContent, result)
 			ownerContentIndexes = append(ownerContentIndexes, i)
 		}

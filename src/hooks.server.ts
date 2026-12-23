@@ -1,10 +1,12 @@
 import { env } from "$env/dynamic/private";
 import type { Handle } from "@sveltejs/kit";
+import { isAuthorId } from "@/lib/person/personId";
+import { authorPhotoUrl, bookCoverUrl } from "@/lib/util/openLibrary";
 
 interface PublicRoute {
 	ownerId: string;
 	ownerName: string;
-	mediaType?: "movie" | "tv" | "game" | "person";
+	mediaType?: "movie" | "tv" | "game" | "book" | "person";
 	mediaId?: string;
 }
 
@@ -30,7 +32,7 @@ interface PublicPersonMetadata {
 }
 
 const publicRoutePattern =
-	/^\/lists\/(\d+)\/([^/]+)(?:\/(movie|tv|game|person)\/(\d+))?\/?$/;
+	/^\/lists\/(\d+)\/([^/]+)(?:\/(movie|tv|game|book|person)\/(\d+|OL\d+[AW]))?\/?$/;
 
 function parsePublicRoute(pathname: string): PublicRoute | undefined {
 	const match = pathname.match(publicRoutePattern);
@@ -93,8 +95,14 @@ function metadataImage(
 	if (media?.extPosterPath && route.mediaType === "game") {
 		return `https://images.igdb.com/igdb/image/upload/t_cover_big/${media.extPosterPath}.jpg`;
 	}
+	if (media?.extPosterPath && route.mediaType === "book") {
+		return bookCoverUrl(media.extPosterPath);
+	}
 	if (media?.extPosterPath) {
 		return `https://image.tmdb.org/t/p/w500${media.extPosterPath}`;
+	}
+	if (person?.extPosterPath && isAuthorId(route.mediaId)) {
+		return authorPhotoUrl(person.extPosterPath);
 	}
 	if (person?.extPosterPath) {
 		return `https://image.tmdb.org/t/p/w500${person.extPosterPath}`;
@@ -122,7 +130,7 @@ function injectMetadata(
 			? `${mediaName} - ${ownerName}'s Watcharr`
 			: `${ownerName}'s Watcharr Library`;
 	const description = person?.name
-		? `Explore ${person.name}'s credits and find out which ones ${ownerName} has on their list.`
+		? `Explore ${person.name}'s ${isAuthorId(route.mediaId) ? "books" : "credits"} and find out which ones ${ownerName} has on their list.`
 		: mediaName && isOnOwnersList
 			? `Explore ${ownerName}'s status, rating and review for "${mediaName}".`
 			: mediaName
@@ -168,7 +176,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 			: Promise.resolve(undefined),
 		route.mediaType === "person" && route.mediaId
 			? getPublicJson<PublicPersonMetadata>(
-					`${ownerPath}/content/person/${route.mediaId}`,
+					`${ownerPath}/content/${isAuthorId(route.mediaId) ? "book/author" : "person"}/${route.mediaId}`,
 				)
 			: Promise.resolve(undefined),
 	]);

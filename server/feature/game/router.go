@@ -18,9 +18,9 @@ import (
 
 type WatchedProvider interface {
 	UpdateWatchedLastViewedSeason(userId uint, id uint, seasonNum int) error
-	GetWatchedItemBySupportedMediaId(userId uint, id uint, t util.SupportedMedia) (entity.Watched, error)
+	GetWatchedItemBySupportedMediaId(userId uint, id string, t util.SupportedMedia) (entity.Watched, error)
 	GetWatchedItemsBySupportedMediaIds(userId uint, c []addedtocontent.IdToTypePair) ([]entity.Watched, error)
-	GetOptionalPublicWatchedItem(userId uint, username string, mediaId uint, mediaType util.SupportedMedia) (*entity.Watched, bool, error)
+	GetOptionalPublicWatchedItem(userId uint, username string, mediaId string, mediaType util.SupportedMedia) (*entity.Watched, bool, error)
 }
 
 type Router struct {
@@ -85,7 +85,7 @@ func (r *Router) GetPublicGameDetails(c *gin.Context) {
 	watched, thoughtsPublic, err := r.watchedProvider.GetOptionalPublicWatchedItem(
 		uint(userId),
 		c.Param("username"),
-		uint(mediaId),
+		strconv.FormatUint(mediaId, 10),
 		util.SupportedMediaGame,
 	)
 	if err != nil {

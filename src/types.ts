@@ -3,7 +3,7 @@ export type WatchedStatus =
 /**
  * Types of media supported by Watcharr in an overarching way.
  */
-export type SupportedMedia = "tv" | "movie" | "game";
+export type SupportedMedia = "tv" | "movie" | "game" | "book";
 export type ContentType = SupportedMedia | "tv_episode";
 export type MediaType = ContentType | "person";
 
@@ -61,8 +61,11 @@ export type Icon =
 	| "lock-closed"
 	| "github"
 	| "website"
+	| "file-tray-full"
 	| "tmdb"
-	| "igdb";
+	| "igdb"
+	| "openlibrary"
+	| "book";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -194,6 +197,7 @@ export interface Watched {
 export interface WatchedAddRequest {
 	tmdbId?: number;
 	igdbId?: number;
+	olId?: string;
 	contentType: SupportedMedia;
 	rating?: number;
 	status?: WatchedStatus;
@@ -369,6 +373,7 @@ export interface MediaIDs {
 	tvdb?: number;
 
 	igdb?: number;
+	ol?: string;
 }
 
 export enum MediaTypeE {
@@ -376,6 +381,7 @@ export enum MediaTypeE {
 	tmdbShow = "tmdb_tv",
 	tmdbPerson = "tmdb_person",
 	igdbGame = "igdb_game",
+	olWork = "ol_work",
 }
 
 export interface Media {
@@ -402,6 +408,7 @@ export interface Media {
 	gameModes?: MediaGenre[];
 	seasons?: MediaSeason[];
 	isShowAnime?: boolean;
+	authors?: MediaPerson[];
 }
 
 export interface PublicMediaDetails {
@@ -417,13 +424,15 @@ export function getContentTypeFromMedia(m: Media): ContentType | undefined {
 			return "tv";
 		case MediaTypeE.igdbGame:
 			return "game";
+		case MediaTypeE.olWork:
+			return "book";
 	}
 	return;
 }
 
 export interface MediaGenre {
 	// ID Is for external db id.
-	id: number;
+	id: string;
 	// Genre name.
 	name: string;
 }
@@ -458,6 +467,11 @@ export interface MediaSeason {
 	releaseDate?: string;
 }
 
+export interface MediaPerson {
+	id?: string;
+	name?: string;
+}
+
 interface PaginationParams {
 	limit?: number;
 	page?: number;
@@ -469,6 +483,7 @@ export enum SearchType {
 	show = "show",
 	person = "person",
 	game = "game",
+	book = "book",
 }
 
 export interface SearchRequest extends PaginationParams {
@@ -635,10 +650,11 @@ export interface ImportedList {
 	tmdbId?: number;
 	imdbId?: string;
 	igdbId?: number;
+	olId?: string;
 
 	name?: string;
 	year?: number;
-	type?: "movie" | "tv" | "tv_episode" | "game";
+	type?: ContentType;
 	state?: ImportResponseType;
 	rating?: number;
 	ratingCustomDate?: Date;
@@ -699,6 +715,7 @@ export interface ServerConfig {
 	USE_EMBY: boolean;
 	SIGNUP_ENABLED: boolean;
 	TMDB_KEY?: string;
+	TMDB_READ_ACCESS_TOKEN?: string;
 	PLEX_HOST?: string;
 	PLEX_MACHINE_ID?: string;
 	SONARR?: SonarrSettings[];

@@ -8,8 +8,10 @@ export function toPublicStatusLabel(
 		case "PLANNED":
 			return "Planned";
 		case "WATCHING":
+			if (mediaType === "book") return "Reading";
 			return mediaType === "game" ? "Playing" : "Watching";
 		case "FINISHED":
+			if (mediaType === "book") return "Read";
 			return mediaType === "game" ? "Played" : "Watched";
 		case "HOLD":
 			return "On hold";

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { WatchedStatus } from "@/types";
+	import type { SupportedMedia, WatchedStatus } from "@/types";
 	import Icon from "../Icon.svelte";
 	import tooltip from "../actions/tooltip";
-	import { toUnderstandableStatus, watchedStatuses } from "../util/helpers";
+	import { statusToReadable, watchedStatuses } from "../util/helpers";
 
 	interface Props {
 		status?: WatchedStatus | undefined;
@@ -13,7 +13,7 @@
 		small?: boolean;
 		btnTooltip?: string;
 		disableInteraction?: boolean;
-		isForGame?: boolean;
+		type: SupportedMedia;
 	}
 
 	let {
@@ -25,7 +25,7 @@
 		small = false,
 		btnTooltip = "",
 		disableInteraction = false,
-		isForGame = false,
+		type,
 	}: Props = $props();
 
 	let statusesShown = $state(false);
@@ -69,7 +69,7 @@
 				class="plain{status && status !== statusName ? ' not-active' : ''}"
 				onclick={() => handleStatusClick(statusName as WatchedStatus)}
 				use:tooltip={{
-					text: toUnderstandableStatus(statusName as WatchedStatus, isForGame),
+					text: statusToReadable(statusName as WatchedStatus, type),
 				}}
 			>
 				<Icon i={icon} />

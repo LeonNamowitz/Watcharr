@@ -67,7 +67,7 @@ func (p *publicPersonWatched) UpdateWatchedLastViewedSeason(uint, uint, int) err
 	return nil
 }
 
-func (p *publicPersonWatched) GetWatchedItemBySupportedMediaId(uint, uint, util.SupportedMedia) (entity.Watched, error) {
+func (p *publicPersonWatched) GetWatchedItemBySupportedMediaId(uint, string, util.SupportedMedia) (entity.Watched, error) {
 	return entity.Watched{}, errors.New("not implemented")
 }
 
@@ -75,14 +75,14 @@ func (p *publicPersonWatched) GetWatchedItemsBySupportedMediaIds(uint, []addedto
 	return p.items, nil
 }
 
-func (p *publicPersonWatched) GetPublicWatchedItem(uint, string, uint, util.SupportedMedia) (entity.Watched, bool, error) {
+func (p *publicPersonWatched) GetPublicWatchedItem(uint, string, string, util.SupportedMedia) (entity.Watched, bool, error) {
 	if p.optional == nil {
 		return entity.Watched{}, false, errors.New("not on list")
 	}
 	return *p.optional, true, nil
 }
 
-func (p *publicPersonWatched) GetOptionalPublicWatchedItem(uint, string, uint, util.SupportedMedia) (*entity.Watched, bool, error) {
+func (p *publicPersonWatched) GetOptionalPublicWatchedItem(uint, string, string, util.SupportedMedia) (*entity.Watched, bool, error) {
 	if p.validateErr != nil {
 		return nil, false, p.validateErr
 	}

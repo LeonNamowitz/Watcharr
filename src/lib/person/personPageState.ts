@@ -1,4 +1,5 @@
 import { browser } from "$app/environment";
+import type { PersonId } from "./personId";
 
 export type PersonSortOption =
 	"voteCount" | "newest" | "oldest" | "ownerRating";
@@ -12,7 +13,7 @@ export type PersonPageState = {
 
 const storageKeyPrefix = "person-page-state";
 
-function getStorageKey(personId: number, publicOwnerId?: string) {
+function getStorageKey(personId: PersonId, publicOwnerId?: string) {
 	return publicOwnerId
 		? `${storageKeyPrefix}:public:v2:${publicOwnerId}:${personId}`
 		: `${storageKeyPrefix}:${personId}`;
@@ -50,7 +51,7 @@ function normalizeCreditFilter(value: unknown): PersonCreditFilter | undefined {
 }
 
 export function readPersonPageState(
-	personId: number,
+	personId: PersonId,
 	publicOwnerId?: string,
 ): PersonPageState | undefined {
 	if (!browser) return undefined;
@@ -80,7 +81,7 @@ export function readPersonPageState(
 }
 
 export function savePersonPageState(
-	personId: number,
+	personId: PersonId,
 	state: PersonPageState,
 	publicOwnerId?: string,
 ) {

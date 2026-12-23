@@ -18,7 +18,7 @@ import (
 
 type WatchedProvider interface {
 	AddWatched(userId uint, ar domain.WatchedAddRequest, extraProps domain.WatchedAddExtraProps) (entity.Watched, error)
-	GetWatchedItemByTmdbId(userId uint, tmdbId uint, contentType entity.ContentType) (entity.Watched, error)
+	GetWatchedItemByTmdbId(userId uint, tmdbId string, contentType entity.ContentType) (entity.Watched, error)
 }
 
 type TagProvider interface {
@@ -104,6 +104,14 @@ func (s *Service) ImportContent(
 		}), nil
 	}
 
+	// Same for books with an OpenLibrary ID.
+	if ar.OLID != "" && ar.Type == domain.ImportContentTypeBook {
+		return s.SuccessfulImport(userId, &ar, domain.SuccessfulImportProps{
+			OLID:        ar.OLID,
+			ContentType: util.SupportedMediaBook,
+		}), nil
+	}
+
 	// If we have no IDs, run importWithName, which searches for content
 	// by name.
 	return s.importWithName(userId, &ar)
@@ -140,6 +148,8 @@ func (s *Service) SuccessfulImport(
 		wAddReq.TMDBID = props.TmdbID
 	case util.SupportedMediaGame:
 		wAddReq.IGDBID = props.IgdbID
+	case util.SupportedMediaBook:
+		wAddReq.OLID = props.OLID
 	default:
 		slog.Error("successfulImport: Invalid contentType provided!",
 			"content_type", props.ContentType)

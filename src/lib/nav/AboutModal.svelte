@@ -44,6 +44,9 @@
 				<a href="https://www.igdb.com/" target="_blank" title="IGDB">
 					<Icon i="igdb" wh={60} />
 				</a>
+				<a href="https://openlibrary.org/" target="_blank" title="OpenLibrary">
+					<Icon i="openlibrary" wh={60} />
+				</a>
 			</div>
 			<h5 class="norm">
 				<!-- Linking to the file in `dev` branch would break every old version of

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ type publicSearchWatchedProvider struct {
 
 func (p *publicSearchWatchedProvider) GetWatchedItemBySupportedMediaId(
 	uint,
-	uint,
+	string,
 	util.SupportedMedia,
 ) (entity.Watched, error) {
 	return entity.Watched{}, nil
@@ -83,6 +84,8 @@ func (p *publicSearchWatchedProvider) ValidatePublicWatchedList(
 }
 
 type publicFullSearchProvider struct {
+	// Searching all types runs the book search at the same time.
+	mu        sync.Mutex
 	request   domain.SearchRequest
 	requests  []domain.SearchRequest
 	userID    uint
@@ -97,6 +100,8 @@ func (p *publicFullSearchProvider) Search(
 	_ util.PaginationParams,
 	userID uint,
 ) (domain.SearchResponse, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.request = request
 	p.requests = append(p.requests, request)
 	p.userID = userID
@@ -283,7 +288,7 @@ func TestPublicFullSearchRejectsPrivateOwnerBeforeExternalSearch(t *testing.T) {
 }
 
 func TestGameSearchReturnsEmptyWhenIGDBIsDisabled(t *testing.T) {
-	service := NewService(nil, &config.ServerConfig{}, nil, nil)
+	service := NewService(nil, &config.ServerConfig{}, nil, nil, nil)
 	response, err := service.Search(
 		domain.SearchRequest{Type: domain.SearchTypeGame, Query: "hades"},
 		util.PaginationParams{Page: 1, Limit: 40},
@@ -479,7 +484,7 @@ func TestAuthenticatedSearchKeepsLegacyPreferMyList(t *testing.T) {
 func TestPublicSearchRejectsInvalidScopeAndType(t *testing.T) {
 	for name, query := range map[string]string{
 		"scope":        "query=dune&scope=somewhere",
-		"type":         "query=dune&type=book",
+		"type":         "query=dune&type=podcast",
 		"mixed_people": "query=dune&type=person,movie",
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -86,6 +86,8 @@ func (s *Service) getUntaggedWatched(userID uint, tagID uint) ([]entity.Watched,
 		Preload("Content").
 		Preload("Game").
 		Preload("Game.Poster").
+		Preload("Book").
+		Preload("Book.Cover").
 		Find(&watched)
 	if res.Error != nil {
 		return nil, errors.New("failed getting tag candidates")
@@ -102,6 +104,9 @@ func watchedName(w *entity.Watched) string {
 	}
 	if w.Game != nil {
 		return w.Game.Name
+	}
+	if w.Book != nil {
+		return w.Book.Title
 	}
 	return ""
 }

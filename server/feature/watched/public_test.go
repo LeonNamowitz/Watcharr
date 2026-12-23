@@ -85,7 +85,7 @@ func TestPublicWatchedRoutesAreAnonymousAndRespectThoughtPrivacy(t *testing.T) {
 		Rating:        8,
 	}).Error)
 
-	service := NewService(db, nil, nil, watchedSearchUserProvider{}, nil)
+	service := NewService(db, nil, nil, nil, watchedSearchUserProvider{}, nil)
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	api := engine.Group("/api")
@@ -204,7 +204,7 @@ func TestPublicWatchedRouteRejectsMismatchedOwner(t *testing.T) {
 	}
 	mustCreate(t, db.Create(&owner).Error)
 
-	service := NewService(db, nil, nil, watchedSearchUserProvider{}, nil)
+	service := NewService(db, nil, nil, nil, watchedSearchUserProvider{}, nil)
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	api := engine.Group("/api")
@@ -229,12 +229,12 @@ func TestOptionalPublicWatchedItemAllowsOffListContent(t *testing.T) {
 		},
 	}
 	mustCreate(t, db.Create(&owner).Error)
-	service := NewService(db, nil, nil, watchedSearchUserProvider{}, nil)
+	service := NewService(db, nil, nil, nil, watchedSearchUserProvider{}, nil)
 
 	watched, thoughtsPublic, err := service.GetOptionalPublicWatchedItem(
 		owner.ID,
 		owner.Username,
-		999,
+		"999",
 		util.SupportedMediaMovie,
 	)
 	if err != nil {
@@ -250,7 +250,7 @@ func TestOptionalPublicWatchedItemAllowsOffListContent(t *testing.T) {
 	if _, _, err := service.GetPublicWatchedItem(
 		owner.ID,
 		owner.Username,
-		999,
+		"999",
 		util.SupportedMediaMovie,
 	); err == nil {
 		t.Fatal("strict public watched item unexpectedly allowed off-list content")

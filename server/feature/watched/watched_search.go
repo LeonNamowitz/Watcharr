@@ -13,16 +13,17 @@ type watchedTitleCandidate struct {
 	Name string
 }
 
-// Search a user's movie/show titles and game names, returning only the watched
+// Search a user's movie/show/book titles and game names, returning only the watched
 // row ids that fuzzy match query. GetWatchedPage uses these ids so its existing
 // filtering, sorting, pinned ordering, and pagination remain authoritative.
 func (s *Service) searchWatchedIDsByTitle(userID uint, query string) ([]uint, error) {
 	var candidates []watchedTitleCandidate
 	res := s.db.
 		Model(&entity.Watched{}).
-		Select("watcheds.id AS id, COALESCE(`Content`.`title`, `Game`.`name`, '') AS name").
+		Select("watcheds.id AS id, COALESCE(`Content`.`title`, `Game`.`name`, `Book`.`title`, '') AS name").
 		Joins("Content").
 		Joins("Game").
+		Joins("Book").
 		Where("watcheds.user_id = ?", userID).
 		Scan(&candidates)
 	if res.Error != nil {

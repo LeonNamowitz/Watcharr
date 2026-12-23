@@ -47,7 +47,7 @@ func TestTMDBRequestsTimeOutStalledConnections(t *testing.T) {
 			return nil, r.Context().Err()
 		})
 		started := time.Now()
-		_, err := NewTMDB("test").apiRequest("/movie/10", nil)
+		_, err := NewTMDB("test", "").apiRequest("/movie/10", nil)
 		if err == nil || time.Since(started) != 20*time.Second {
 			t.Fatalf("stalled request: elapsed=%s err=%v", time.Since(started), err)
 		}
@@ -63,7 +63,7 @@ func TestTMDBRequestsAllowSlowResponsesWithinTimeout(t *testing.T) {
 			}
 			return tmdbResponse(http.StatusOK, "", `{}`), nil
 		})
-		if _, err := NewTMDB("test").apiRequest("/movie/10", nil); err != nil {
+		if _, err := NewTMDB("test", "").apiRequest("/movie/10", nil); err != nil {
 			t.Fatalf("slow response within the timeout should succeed: %v", err)
 		}
 	})
@@ -84,7 +84,7 @@ func TestTMDBRequestsSharePacingAcrossClientsAndEndpoints(t *testing.T) {
 			}
 			return tmdbResponse(http.StatusOK, "", `{}`), nil
 		})
-		clients := []*TMDB{NewTMDB("test-a"), NewTMDB("test-b")}
+		clients := []*TMDB{NewTMDB("test-a", ""), NewTMDB("test-b", "")}
 		endpoints := []string{"/search/movie", "/search/tv", "/movie/1", "/tv/2", "/tv/2/season/1", "/tv/2/season/1/episode/1/credits"}
 		var wg sync.WaitGroup
 		for i, endpoint := range endpoints {
@@ -128,13 +128,13 @@ func TestTMDBRateLimitPausesAlreadyQueuedCalls(t *testing.T) {
 		})
 		var wg sync.WaitGroup
 		wg.Go(func() {
-			if _, err := NewTMDB("test").apiRequest("/movie/1", nil); err != nil {
+			if _, err := NewTMDB("test", "").apiRequest("/movie/1", nil); err != nil {
 				t.Error(err)
 			}
 		})
 		<-firstRequest
 		wg.Go(func() {
-			if _, err := NewTMDB("test").apiRequest("/search/movie", nil); err != nil {
+			if _, err := NewTMDB("test", "").apiRequest("/search/movie", nil); err != nil {
 				t.Error(err)
 			}
 		})
@@ -170,7 +170,7 @@ func TestTMDBRateLimitRetriesAreBoundedAndOtherErrorsAreNotRetried(t *testing.T)
 					}
 					return tmdbResponse(status, "", "provider error"), nil
 				})
-				if _, err := NewTMDB("test").apiRequest("/movie/1", nil); err == nil {
+				if _, err := NewTMDB("test", "").apiRequest("/movie/1", nil); err == nil {
 					t.Fatal("provider failure must remain an error")
 				}
 				want := 1
@@ -229,7 +229,7 @@ func TestEpisodeCreditsCoalescesCacheMissesAndRetainsCache(t *testing.T) {
 			<-release
 			return tmdbResponse(http.StatusOK, "", `{"cast":[{"id":1,"name":"Regular"}],"guest_stars":[{"id":2,"name":"Guest"}]}`), nil
 		})
-		clients := []*TMDB{NewTMDB("test-a"), NewTMDB("test-b")}
+		clients := []*TMDB{NewTMDB("test-a", ""), NewTMDB("test-b", "")}
 		results := make(chan ContentCredits, 12)
 		var wg sync.WaitGroup
 		for i := 0; i < cap(results); i++ {
@@ -296,7 +296,7 @@ func TestEpisodeCreditsSharesFailureAndAllowsLaterRetry(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := 0; i < 8; i++ {
 			wg.Go(func() {
-				if _, err := NewTMDB("test").EpisodeCredits("20", "1", "1"); err == nil || err.Error() != "episode credits request failed" {
+				if _, err := NewTMDB("test", "").EpisodeCredits("20", "1", "1"); err == nil || err.Error() != "episode credits request failed" {
 					t.Errorf("unexpected shared error: %v", err)
 				}
 			})
@@ -308,7 +308,7 @@ func TestEpisodeCreditsSharesFailureAndAllowsLaterRetry(t *testing.T) {
 		if calls != 1 {
 			t.Fatalf("a failed in-flight request was duplicated %d times", calls)
 		}
-		if _, err := NewTMDB("test").EpisodeCredits("20", "1", "1"); err != nil || calls != 2 {
+		if _, err := NewTMDB("test", "").EpisodeCredits("20", "1", "1"); err != nil || calls != 2 {
 			t.Fatalf("later caller could not retry failed credits: %d calls, %v", calls, err)
 		}
 	})
@@ -330,7 +330,7 @@ func TestTMDBRequestCancellationStopsHTTPAndPacing(t *testing.T) {
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			done := make(chan error, 1)
-			provider := NewTMDB("test")
+			provider := NewTMDB("test", "")
 			go func() { _, err := provider.WithContext(ctx).apiRequest("/movie/123456", nil); done <- err }()
 			if !waiting {
 				<-started
@@ -345,6 +345,30 @@ func TestTMDBRequestCancellationStopsHTTPAndPacing(t *testing.T) {
 			}
 			if provider.ctx != nil {
 				t.Fatal("request context leaked onto shared provider")
+			}
+		})
+	}
+}
+
+func TestTMDBReadAccessTokenReplacesApiKey(t *testing.T) {
+	for name, test := range map[string]struct{ token, header, key string }{
+		"token":   {"secret", "Bearer secret", ""},
+		"api key": {"", "", "test"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var request *http.Request
+			mockTMDBRequests(t, func(r *http.Request) (*http.Response, error) {
+				request = r
+				return tmdbResponse(http.StatusOK, "", `{}`), nil
+			})
+			if _, err := NewTMDB("test", test.token).apiRequest("/movie/10", nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := request.Header.Get("Authorization"); got != test.header {
+				t.Fatalf("Authorization = %q, want %q", got, test.header)
+			}
+			if got := request.URL.Query().Get("api_key"); got != test.key {
+				t.Fatalf("api_key = %q, want %q", got, test.key)
 			}
 		})
 	}

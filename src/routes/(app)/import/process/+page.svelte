@@ -49,7 +49,7 @@
 
 	// This isn't reactive to avoid bugs (hopefully this isn't a bug)
 	let dropDownSupportedTypes = (() => {
-		let t = ["movie", "tv"];
+		let t = ["movie", "tv", "book"];
 		if (store.serverFeatures?.games) {
 			t.push("game");
 		}
@@ -809,7 +809,11 @@
 								? changeAllStatusesModalCb()
 								: undefined}
 					>
-						<Status status={undefined} onChange={changeAllStatusesModalCb} />
+						<Status
+							type="movie"
+							status={undefined}
+							onChange={changeAllStatusesModalCb}
+						/>
 					</Modal>
 				{/if}
 			{:else}
@@ -851,6 +855,8 @@
 								item.type = getContentTypeFromMedia(r);
 								if (item.type === "game") {
 									item.igdbId = r.ids.igdb;
+								} else if (item.type === "book") {
+									item.olId = r.ids.ol;
 								} else if (item.type === "movie" || item.type === "tv") {
 									item.tmdbId = r.ids.tmdb;
 								} else {

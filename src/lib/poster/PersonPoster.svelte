@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from "$app/paths";
+	import { isAuthorId, type PersonId } from "@/lib/person/personId";
+	import { authorPhotoUrlById } from "@/lib/util/openLibrary";
 	import {
 		gotoResolved,
 		type PublicListNavigation,
@@ -10,7 +12,7 @@
 	} from "@/lib/util/helpers";
 
 	interface Props {
-		id: number | undefined;
+		id: PersonId | undefined;
 		name: string | undefined;
 		path: string | undefined;
 		role?: string | undefined;
@@ -29,9 +31,10 @@
 		publicListOwner,
 	}: Props = $props();
 
-	let poster = $derived(
-		path ? `https://image.tmdb.org/t/p/w300_and_h450_bestv2${path}` : undefined,
-	);
+	let poster = $derived.by(() => {
+		if (isAuthorId(id)) return authorPhotoUrlById(id);
+		if (path) return `https://image.tmdb.org/t/p/w300_and_h450_bestv2${path}`;
+	});
 	let link = $derived.by(() => {
 		if (!id || disableInteraction) return;
 		if (publicListOwner) {
@@ -118,6 +121,8 @@
 		img {
 			width: 100%;
 			height: 100%;
+			/* Photos of authors come in all shapes. */
+			object-fit: cover;
 		}
 
 		&.img-loaded .img-loader,

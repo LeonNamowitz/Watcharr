@@ -61,7 +61,7 @@ func TestWatchedMetaAndTagFilters(t *testing.T) {
 	mustCreate(t, db.Create(&otherTag).Error)
 
 	service := NewService(
-		db, nil, nil, metaFilterUserProvider{db}, tag.NewService(db, nil))
+		db, nil, nil, nil, metaFilterUserProvider{db}, tag.NewService(db, nil))
 	yes, no := true, false
 	pp := util.PaginationParams{Page: 1, Limit: 10}
 
