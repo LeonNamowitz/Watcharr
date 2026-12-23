@@ -10,10 +10,72 @@
 
 	let ulEl: HTMLUListElement | undefined = $state();
 
+	/** Delay between each poster floating in. */
+	const STAGGER_MS = 25;
+	/** Posters after this many float in together, so none stay blank for long. */
+	const MAX_STAGGERED = 40;
+
 	onMount(() => {
-		if (ulEl) {
-			ulEl.classList.add(type);
+		if (!ulEl) return;
+		const list = ulEl;
+		list.classList.add(type);
+		if (type !== "wrapped") return;
+
+		let appeared: Node[] = Array.from(list.children);
+		let frame: number | undefined;
+
+		// Posters that appeared together float in one after another. If some are
+		// above the screen, we are returning to a scrolled list, so skip the
+		// animation (a negative delay starts it already finished).
+		function stagger() {
+			frame = undefined;
+			const posters = Array.from(list.children)
+				.filter((el) => appeared.includes(el))
+				.map((el) => ({ el, rect: el.getBoundingClientRect() }))
+				.filter(({ rect }) => rect.height > 0);
+			appeared = [];
+			const skip = posters.some(({ rect }) => rect.bottom <= 0);
+			posters.forEach(({ el }, i) => {
+				const delay = skip ? -1000 : Math.min(i, MAX_STAGGERED) * STAGGER_MS;
+				(el as HTMLElement).style.setProperty("--float-delay", `${delay}ms`);
+			});
 		}
+
+		function scheduleStagger() {
+			if (appeared.length <= 0) return;
+			// Always queue again, so we run after a scroll position restore that was
+			// queued just before these posters appeared, and still before painting.
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(stagger);
+		}
+
+		const observer = new MutationObserver((records) => {
+			for (const { type, target, addedNodes, oldValue } of records) {
+				if (type === "childList") {
+					if (target === list) appeared.push(...addedNodes);
+				} else if (
+					// Showing a hidden poster also restarts its animation.
+					target.parentNode === list &&
+					oldValue?.split(" ").includes("hidden") &&
+					!(target as Element).classList.contains("hidden")
+				) {
+					appeared.push(target);
+				}
+			}
+			scheduleStagger();
+		});
+		observer.observe(list, {
+			childList: true,
+			subtree: true,
+			attributeFilter: ["class"],
+			attributeOldValue: true,
+		});
+		scheduleStagger();
+
+		return () => {
+			observer.disconnect();
+			if (frame !== undefined) cancelAnimationFrame(frame);
+		};
 	});
 </script>
 
@@ -51,10 +113,8 @@
 			/* `backwards` leaves no animated style behind, so hovered posters
 				still show above their neighbours once they have settled. */
 			animation: float-in 150ms ease backwards;
-			/* Each poster starts a little later, resetting each 40 elements
-				(our page size). Browsers without sibling-index() animate them
-				all at once. */
-			animation-delay: calc(mod(sibling-index() - 1, 40) * 25ms);
+			/* Set in script for posters that appear together. */
+			animation-delay: var(--float-delay, 0ms);
 
 			@media (prefers-reduced-motion: reduce) {
 				animation: none;

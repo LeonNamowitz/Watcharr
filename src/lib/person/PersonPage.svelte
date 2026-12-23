@@ -115,10 +115,6 @@
 		}
 	});
 
-	$effect(() => {
-		if (creditsType && personId && person) updatePersonCredits();
-	});
-
 	async function fetchPersonData() {
 		try {
 			stateReady = false;
@@ -156,7 +152,6 @@
 				pickCreditsType(person?.knownForDepartment) ??
 				creditsTypeOptions[0];
 			await updatePersonCredits();
-			sortCredits(sortOption);
 			stateReady = true;
 		} catch (err) {
 			person = undefined;
@@ -173,7 +168,7 @@
 			: isAuthor
 				? `/${path}`
 				: `/content/${path}`;
-		credits = publicOwner
+		const response = publicOwner
 			? await noAuthReq.get<PersonCreditsResponse>(endpoint, {
 					params: { creditsType },
 				})
@@ -181,7 +176,7 @@
 					params: { creditsType },
 				});
 		// TMDB movie and tv ids overlap, so the type must match as well.
-		credits.credits = credits.credits?.filter(
+		response.credits = response.credits?.filter(
 			(value, index, all) =>
 				all.findIndex(
 					(item) =>
@@ -190,6 +185,10 @@
 						item.ids.ol === value.ids.ol,
 				) === index,
 		);
+		// Sort before the first render. Reordering rebuilds the posters, which
+		// would make them float in twice.
+		credits = response;
+		sortCredits(sortOption);
 	}
 
 	function newestOldestSort(a: Media, b: Media, newestFirst: boolean) {
@@ -386,6 +385,7 @@
 										placeholder="Acting"
 										options={creditsTypeOptions}
 										isDropDownItem={false}
+										onChange={updatePersonCredits}
 										disabled={creditsTypeOptions.length < 2}
 									/>
 								</div>
