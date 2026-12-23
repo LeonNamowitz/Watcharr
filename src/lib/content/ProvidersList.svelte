@@ -3,7 +3,8 @@
 	import ProviderIcon from "./ProviderIcon.svelte";
 
 	interface Props {
-		providers: MediaProvider[];
+		/** Leave out to only show `fullListLink`. */
+		providers?: MediaProvider[];
 		fullListLink?: string;
 		fullListLinkText?: string;
 	}
@@ -11,9 +12,9 @@
 	let { providers, fullListLink, fullListLinkText }: Props = $props();
 </script>
 
-{#if providers?.length > 0}
+{#if providers?.length || (fullListLink && !providers)}
 	<div class="streaming-providers">
-		{#each providers as provider (provider)}
+		{#each providers ?? [] as provider (provider)}
 			<ProviderIcon i={provider.name} href={provider.link} wh={40} />
 		{/each}
 		{#if fullListLink}

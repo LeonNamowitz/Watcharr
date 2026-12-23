@@ -9,6 +9,7 @@
 		voteAverage?: number;
 		voteCount?: number;
 		ratingSource?: string;
+		ratingSourceLink?: string;
 	}
 
 	let {
@@ -19,6 +20,7 @@
 		voteAverage,
 		voteCount,
 		ratingSource,
+		ratingSourceLink,
 	}: Props = $props();
 
 	// if voteAvg bigger than 10, it is out of 100, so no need to * by 10
@@ -59,7 +61,15 @@
 		title={`${ratingSource ? `${ratingSource} ` : ""}Rating: ${vote} out of 10 (based on ${voteCount ?? 0} votes)`}
 	>
 		{#if ratingSource}
-			<small>{ratingSource}</small>
+			<small>
+				{#if ratingSourceLink}
+					<a href={ratingSourceLink} rel="external" target="_blank">
+						{ratingSource}
+					</a>
+				{:else}
+					{ratingSource}
+				{/if}
+			</small>
 		{/if}
 		<span class="star">*</span>
 		{vote}
@@ -102,6 +112,15 @@
 				font-size: 10px;
 				font-weight: normal;
 				letter-spacing: 0.08em;
+
+				a {
+					color: inherit;
+
+					&:hover,
+					&:focus-visible {
+						text-decoration: underline;
+					}
+				}
 			}
 
 			span.star {

@@ -16,6 +16,7 @@
 	import PageBackdrop from "@/lib/generic/PageBackdrop.svelte";
 	import MyReview from "@/lib/content/MyReview.svelte";
 	import PosterImage from "@/lib/content/PosterImage.svelte";
+	import ProvidersList from "@/lib/content/ProvidersList.svelte";
 	import WatchedDeleteBtn from "@/lib/content/WatchedDeleteBtn.svelte";
 	import Genres from "@/lib/content/Genres.svelte";
 	import ExpandableText from "@/lib/content/ExpandableText.svelte";
@@ -151,6 +152,12 @@
 								</div>
 							{/if}
 						</div>
+
+						<ProvidersList
+							providers={book.providers}
+							fullListLink={book.homepage}
+							fullListLinkText="OpenLibrary"
+						/>
 					</div>
 				</div>
 			</div>

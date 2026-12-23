@@ -178,6 +178,9 @@
 							voteAverage={media.rating}
 							voteCount={media.ratingCount}
 							{ratingSource}
+							ratingSourceLink={supportedType === "book"
+								? media.homepage
+								: undefined}
 						/>
 
 						<span class="quick-info">
@@ -203,7 +206,12 @@
 							</a>
 						</div>
 
-						{#if media.providers}
+						{#if supportedType === "book"}
+							<ProvidersList
+								fullListLink={media.homepage}
+								fullListLinkText="OpenLibrary"
+							/>
+						{:else if media.providers}
 							<ProvidersList
 								providers={media.providers}
 								fullListLink={media.providersFullListLink}
