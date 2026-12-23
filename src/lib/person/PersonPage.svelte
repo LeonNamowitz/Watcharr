@@ -28,6 +28,7 @@
 	} from "@/types";
 	import { store } from "@/store.svelte";
 	import { noAuthReq, req } from "@/lib/util/api.js";
+	import { slowRequestSignal } from "@/lib/util/fetch";
 	import Icon from "@/lib/Icon.svelte";
 	import PageBackdrop from "@/lib/generic/PageBackdrop.svelte";
 	import PosterImage from "@/lib/content/PosterImage.svelte";
@@ -198,6 +199,7 @@
 				const [newPerson, newOwner] = await Promise.all([
 					noAuthReq.get<PersonDetailsResponse>(
 						`/public/users/${publicOwner.id}/${publicOwner.username}/content/${path}`,
+						{ signal: slowRequestSignal() },
 					),
 					noAuthReq.get<PublicUser>(
 						`/public/users/${publicOwner.id}/${publicOwner.username}`,
@@ -209,6 +211,7 @@
 			} else {
 				const newPerson = await req.get<PersonDetailsResponse>(
 					isAuthor ? `/${path}` : `/content/${path}`,
+					{ signal: slowRequestSignal() },
 				);
 				if (request !== latestRequest) return;
 				person = newPerson;
@@ -247,9 +250,11 @@
 		const response = publicOwner
 			? await noAuthReq.get<PersonCreditsResponse>(endpoint, {
 					params: { creditsType },
+					signal: slowRequestSignal(),
 				})
 			: await req.get<PersonCreditsResponse>(endpoint, {
 					params: { creditsType },
+					signal: slowRequestSignal(),
 				});
 		if (request !== latestRequest) return false;
 		// TMDB movie and tv ids overlap, so the type must match as well.

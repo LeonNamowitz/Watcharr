@@ -27,6 +27,7 @@
 	} from "@/types";
 	import { resolve } from "$app/paths";
 	import { req } from "@/lib/util/api";
+	import { slowRequestSignal } from "@/lib/util/fetch";
 	import JobWatcherModal, {
 		type GetJobIdFunc,
 	} from "@/lib/JobWatcherModal.svelte";
@@ -724,7 +725,9 @@
 			jobWatcherGetJobId = async () => {
 				const fd = new FormData();
 				fd.append("zip", file);
-				const r = await req.post<JobCreatedResponse>("/import/trakt", fd);
+				const r = await req.post<JobCreatedResponse>("/import/trakt", fd, {
+					signal: slowRequestSignal(),
+				});
 				console.log("startSync: Response:", r);
 				if (!r?.jobId) {
 					notify({

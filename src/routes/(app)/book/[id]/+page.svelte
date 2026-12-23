@@ -4,6 +4,7 @@
 	import HorizontalList from "@/lib/HorizontalList.svelte";
 	import { req, updateWatched } from "@/lib/util/api";
 	import { bookCoverUrl } from "@/lib/util/openLibrary";
+	import { slowRequestSignal } from "@/lib/util/fetch";
 	import { resolve } from "$app/paths";
 	import { type Media, type WatchedStatus } from "@/types";
 	import Title from "@/lib/content/Title.svelte";
@@ -39,7 +40,9 @@
 				if (!data.bookId) {
 					return;
 				}
-				book = await req.get<Media>(`/book/${data.bookId}`);
+				book = await req.get<Media>(`/book/${data.bookId}`, {
+					signal: slowRequestSignal(),
+				});
 			} catch (err) {
 				book = undefined;
 				pageError = err;

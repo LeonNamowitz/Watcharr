@@ -15,7 +15,7 @@ import {
 	type SupportedMedia,
 	type ServerFeatures,
 } from "@/types";
-import { Reqer, ReqerError } from "./fetch";
+import { Reqer, ReqerError, slowRequestSignal } from "./fetch";
 import { notify, unNotify } from "./notify";
 import { browser } from "$app/environment";
 import { page } from "$app/state";
@@ -197,7 +197,9 @@ export async function updateWatched(
 		} else {
 			throw "invalid contentType";
 		}
-		const resp = await req.post<Watched>("/watched", reqBody);
+		const resp = await req.post<Watched>("/watched", reqBody, {
+			signal: slowRequestSignal(),
+		});
 		console.log("Added watched:", resp);
 		notify({ id: nid, text: `Added!`, type: "success" });
 		return resp;

@@ -1,4 +1,5 @@
 import { req } from "../util/api";
+import { slowRequestSignal } from "../util/fetch";
 import { notify } from "../util/notify";
 import type { Tag, TagBulkAddResponse } from "@/types";
 
@@ -73,7 +74,11 @@ export async function bulkTagWatched(
 	tagId: number,
 	watchedIds: number[],
 ): Promise<TagBulkAddResponse> {
-	return await req.post<TagBulkAddResponse>(`/tag/${tagId}/watched`, {
-		watchedIds,
-	});
+	return await req.post<TagBulkAddResponse>(
+		`/tag/${tagId}/watched`,
+		{
+			watchedIds,
+		},
+		{ signal: slowRequestSignal() },
+	);
 }

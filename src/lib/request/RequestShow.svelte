@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { req } from "../util/api";
+	import { slowRequestSignal } from "../util/fetch";
 	import Modal from "../Modal.svelte";
 	import type {
 		ArrRequestResponse,
@@ -122,6 +123,7 @@
 						};
 					}),
 				},
+				{ signal: slowRequestSignal() },
 			);
 			addRequestRunning = false;
 			if (resp) {

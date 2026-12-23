@@ -24,9 +24,17 @@ export interface ReqerConfig extends Omit<RequestInit, "body"> {
 	/**
 	 * AbortSignal.
 	 *
-	 * Optional cancellation or caller-defined timeout.
+	 * If not provided, a default AbortSignal with a 10 second timeout is used.
+	 * Use `slowRequestSignal()` for requests that can take longer.
 	 */
 	signal?: AbortSignal;
+}
+
+/**
+ * For uploads, imports and requests that wait on slow external services.
+ */
+export function slowRequestSignal(): AbortSignal {
+	return AbortSignal.timeout(60000);
 }
 
 type ReqerConfigWithoutMethod = Omit<ReqerConfig, "method">;
@@ -229,6 +237,13 @@ export class Reqer {
 		throw new ReqerError("response includes an unsupported content-type", res);
 	}
 
+	private getAbortSignal(signal?: AbortSignal): AbortSignal {
+		if (signal) {
+			return signal;
+		}
+		return AbortSignal.timeout(10000);
+	}
+
 	async do<T>(p: string, cfg?: ReqerConfig): Promise<ReqerResponse<T>> {
 		try {
 			const headers = new Headers(cfg?.headers);
@@ -249,6 +264,7 @@ export class Reqer {
 
 			const res = await fetch(this.buildUrl(p, cfg?.params), {
 				...cfg,
+				signal: this.getAbortSignal(cfg?.signal),
 				body: reqBody,
 				headers,
 			});

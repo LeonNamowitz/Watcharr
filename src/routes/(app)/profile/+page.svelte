@@ -9,7 +9,7 @@
 	import { type Image, type Profile } from "@/types";
 	import { notify } from "@/lib/util/notify";
 	import UserAvatar from "@/lib/img/UserAvatar.svelte";
-	import { ReqerError } from "@/lib/util/fetch";
+	import { ReqerError, slowRequestSignal } from "@/lib/util/fetch";
 	import { resolve } from "$app/paths";
 
 	let user = $derived(store.userInfo);
@@ -61,7 +61,7 @@
 		const fd = new FormData();
 		fd.append("avatar", files[0]);
 		req
-			.post<Image>("/user/avatar", fd)
+			.post<Image>("/user/avatar", fd, { signal: slowRequestSignal() })
 			.then((r) => {
 				if (user) {
 					user.avatar = r;

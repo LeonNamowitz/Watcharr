@@ -26,6 +26,7 @@
 		type WatchedStatus,
 	} from "@/types";
 	import { req } from "@/lib/util/api";
+	import { slowRequestSignal } from "@/lib/util/fetch";
 	import { onDestroy } from "svelte";
 	import papa from "papaparse";
 	import Status from "@/lib/Status.svelte";
@@ -539,7 +540,9 @@
 			rList = rList;
 			return;
 		}
-		const resp = await req.post<ImportResponse>("/import", item);
+		const resp = await req.post<ImportResponse>("/import", item, {
+			signal: slowRequestSignal(),
+		});
 		return new Promise((res, rej) => {
 			if (resp.type === ImportResponseType.IMPORT_MULTI) {
 				console.log("Import found multiple responses for content", resp);

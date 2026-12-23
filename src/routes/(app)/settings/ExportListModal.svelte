@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Modal from "@/lib/Modal.svelte";
 	import { req } from "@/lib/util/api";
+	import { slowRequestSignal } from "@/lib/util/fetch";
 	import { notify } from "@/lib/util/notify";
 
 	interface Props {
@@ -13,7 +14,9 @@
 		const nid = notify({ text: "Exporting", type: "loading" });
 		try {
 			// We re-fetch, to ensure data we export is up to date.
-			const r = await req.get<unknown[]>("/watched");
+			const r = await req.get<unknown[]>("/watched", {
+				signal: slowRequestSignal(),
+			});
 			console.log(r);
 			if (!r || r?.length <= 0) {
 				notify({

@@ -18,6 +18,7 @@
 	import SeasonsList from "@/lib/season/SeasonsList.svelte";
 	import { MediaStatusShow } from "@/lib/types/mediaStatus";
 	import { noAuthReq } from "@/lib/util/api";
+	import { slowRequestSignal } from "@/lib/util/fetch";
 	import { getTopCrew } from "@/lib/util/helpers";
 	import { bookCoverUrl } from "@/lib/util/openLibrary";
 	import {
@@ -111,6 +112,7 @@
 				[details, owner] = await Promise.all([
 					noAuthReq.get<PublicMediaDetails>(
 						`/public/users/${ownerId}/${ownerName}/content/${supportedType}/${mediaId}`,
+						{ signal: slowRequestSignal() },
 					),
 					noAuthReq.get<PublicUser>(`/public/users/${ownerId}/${ownerName}`),
 				]);

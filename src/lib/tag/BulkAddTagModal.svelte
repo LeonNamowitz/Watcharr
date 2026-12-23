@@ -7,6 +7,7 @@
 	import Spinner from "../Spinner.svelte";
 	import Icon from "../Icon.svelte";
 	import { baseURL, req } from "../util/api";
+	import { slowRequestSignal } from "../util/fetch";
 	import { notify } from "../util/notify";
 	import { bulkTagWatched } from "./api";
 	import {
@@ -247,7 +248,7 @@
 		try {
 			optionResponses[key] = await req.get<TagSuggestionOptionsResponse>(
 				`/tag/${tag.id}/suggestion-options`,
-				{ params: { kind } },
+				{ params: { kind }, signal: slowRequestSignal() },
 			);
 		} catch (err) {
 			console.error("BulkAddTagModal: Failed loading suggestion options", err);
@@ -279,6 +280,7 @@
 			const response = await req.get<
 				PaginationResponse<TagCandidate, TagCandidateMeta>
 			>(`/tag/${tag.id}/candidates`, {
+				signal: slowRequestSignal(),
 				params: {
 					page: nextPage,
 					limit: 30,

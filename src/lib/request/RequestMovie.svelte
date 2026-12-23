@@ -11,6 +11,7 @@
 	import Setting from "../settings/Setting.svelte";
 	import Spinner from "../Spinner.svelte";
 	import { req } from "../util/api";
+	import { slowRequestSignal } from "../util/fetch";
 
 	interface Props {
 		content: Media;
@@ -96,6 +97,7 @@
 					qualityProfile: server.qualityProfile,
 					rootFolder: rootFolder.path,
 				},
+				{ signal: slowRequestSignal() },
 			);
 			addRequestRunning = false;
 			if (resp) {
