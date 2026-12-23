@@ -528,3 +528,51 @@ func TestPublicFullSearchReturnsProviderError(t *testing.T) {
 		t.Fatalf("provider error response = %s", recorder.Body.String())
 	}
 }
+
+func TestPublicGlobalSearchIsRateLimited(t *testing.T) {
+	service := &publicFullSearchProvider{}
+	engine := newPublicSearchEngine(t, service, &publicSearchWatchedProvider{})
+	search := func(path string, token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if token != "" {
+			req.Header.Set("Authorization", token)
+		}
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, req)
+		return recorder
+	}
+	const public = "/api/public/users/7/alice/search?query=dune&type=movie"
+
+	// A few extra, since the limiter refills while the test runs.
+	var limited *httptest.ResponseRecorder
+	for i := 0; i < publicSearchBurst+10 && limited == nil; i++ {
+		recorder := search(public+"&scope=all", "")
+		if recorder.Code == http.StatusTooManyRequests {
+			limited = recorder
+		} else if recorder.Code != http.StatusOK {
+			t.Fatalf("search %d status = %d, want 200", i, recorder.Code)
+		}
+	}
+	if limited == nil {
+		t.Fatal("anonymous global searches were never limited")
+	}
+	if service.calls < publicSearchBurst {
+		t.Fatalf("limited after %d searches, want at least %d", service.calls, publicSearchBurst)
+	}
+	if limited.Header().Get("Retry-After") == "" {
+		t.Fatal("limited response has no Retry-After header")
+	}
+
+	if code := search(public+"&scope=list", "").Code; code != http.StatusOK {
+		t.Fatalf("list search status = %d, want 200", code)
+	}
+	token := authToken(t, 42)
+	for _, path := range []string{
+		"/api/search?query=dune&scope=all&type=movie",
+		"/api/search/list/7/alice?query=dune&scope=all&type=movie",
+	} {
+		if code := search(path, token).Code; code != http.StatusOK {
+			t.Fatalf("signed in search %s status = %d, want 200", path, code)
+		}
+	}
+}

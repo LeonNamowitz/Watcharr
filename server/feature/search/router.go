@@ -17,6 +17,7 @@ import (
 	"github.com/sbondCo/Watcharr/feature/watched/addedtocontent"
 	"github.com/sbondCo/Watcharr/router"
 	"github.com/sbondCo/Watcharr/util"
+	"golang.org/x/time/rate"
 )
 
 type WatchedProvider interface {
@@ -34,6 +35,9 @@ type Router struct {
 	br              *router.BaseRouter
 	service         SearchProvider
 	watchedProvider WatchedProvider
+	// Shared by all anonymous visitors. We don't trust proxy headers, so behind
+	// a reverse proxy every visitor has the same IP and can't be told apart.
+	publicSearchLimiter *rate.Limiter
 }
 
 func NewRouter(br *router.BaseRouter, service SearchProvider, watchedProvider WatchedProvider) *Router {
@@ -41,6 +45,7 @@ func NewRouter(br *router.BaseRouter, service SearchProvider, watchedProvider Wa
 		br,
 		service,
 		watchedProvider,
+		rate.NewLimiter(publicSearchRate, publicSearchBurst),
 	}
 }
 
@@ -49,6 +54,10 @@ const (
 	multiSearchMaxBooks = 10
 	// How long a search of all media types may wait for books.
 	multiSearchBooksTimeout = 5 * time.Second
+	// Global searches per second that anonymous visitors can make in total.
+	publicSearchRate = rate.Limit(1)
+	// How many of them can be made at once before the rate applies.
+	publicSearchBurst = 30
 )
 
 func parseSearchTypes(value string) ([]domain.SearchType, bool) {
@@ -433,6 +442,18 @@ func (r *Router) getPublicFullSearch(
 	searchTypes []domain.SearchType,
 	pp util.PaginationParams,
 ) {
+	// Only set on the authenticated route.
+	_, signedIn := c.Get("userId")
+	if !signedIn && !r.publicSearchLimiter.Allow() {
+		slog.Warn("GetPublicListSearch: Too many anonymous global searches.")
+		c.Header("Retry-After", "5")
+		c.JSON(
+			http.StatusTooManyRequests,
+			router.ErrorResponse{Error: "too many searches, please try again in a few seconds"},
+		)
+		return
+	}
+
 	resp, err := r.getGlobalSearch(query, searchTypes, pp, ownerID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
