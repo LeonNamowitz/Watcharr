@@ -16,6 +16,16 @@ With [some extra configuration](https://watcharr.app/docs/server_config/game-sup
 
 I am built with Go and Svelte(Kit).
 
+---
+
+### About this fork
+
+This is my personal fork of [sbondCo/Watcharr](https://github.com/sbondCo/Watcharr), currently based on v4.6.1. It adds lots of small QoL changes as well as some features, namely: public lists that work without an account, a detailed stats page, game playtime, a rating helper, bulk tagging and more. It currently also leaves out some upstream changes, such as the filter bar above lists.
+
+See the [fork changelog](FORK_CHANGELOG.md) for all new features, fixes and differences from upstream. The demo, documentation and support links below belong to the original project.
+
+---
+
 ### Demo
 
 Feel free to abuse this demo instance (nicely). It runs on the latest `dev` build so there may be bugs, as new features are tested on here too. The demo is a worst-case scenario for speed (which is why I like it as a testing ground), if you host it yourself the app will be snappy.
