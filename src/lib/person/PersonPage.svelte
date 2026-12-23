@@ -11,6 +11,7 @@
 		PersonDetailsResponse,
 		PublicUser,
 	} from "@/types";
+	import { store } from "@/store.svelte";
 	import { noAuthReq, req } from "@/lib/util/api.js";
 	import Icon from "@/lib/Icon.svelte";
 	import PageBackdrop from "@/lib/generic/PageBackdrop.svelte";
@@ -107,6 +108,7 @@
 					sortOption,
 					creditsType,
 					creditFilter,
+					highlightSeenPaused: store.highlightSeenPaused,
 				},
 				publicOwner?.id,
 			);
@@ -148,6 +150,7 @@
 			sortOption =
 				savedState?.sortOption ?? (isPublic ? "ownerRating" : "voteCount");
 			creditFilter = savedState?.creditFilter ?? "all";
+			store.highlightSeenPaused = savedState?.highlightSeenPaused ?? false;
 			creditsType =
 				pickCreditsType(savedState?.creditsType) ??
 				pickCreditsType(person?.knownForDepartment) ??
@@ -223,6 +226,14 @@
 				break;
 		}
 		credits.credits = credits.credits;
+	}
+
+	/**
+	 * Sorting by rating already groups the seen credits, so highlighting is
+	 * turned off for it. It can still be turned back on from the menu.
+	 */
+	function handleSortChange() {
+		store.highlightSeenPaused = sortOption === "ownerRating";
 	}
 
 	function isWatchedCredit(credit: Media) {
@@ -388,6 +399,7 @@
 									placeholder="Popularity"
 									options={sortOptions}
 									isDropDownItem={true}
+									onChange={handleSortChange}
 								/>
 							</div>
 						</div>
@@ -444,6 +456,9 @@
 									bind:watched={credits.credits[index].watched}
 									fluidSize
 									hidden={!shouldShowCredit(credit)}
+									dimmed={store.highlightSeen &&
+										creditFilter === "all" &&
+										isWatchedCredit(credit)}
 									hideButtons={isPublic}
 									publicView={isPublic}
 									publicListOwner={publicNavigationOwner}

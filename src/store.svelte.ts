@@ -83,6 +83,10 @@ interface Store {
 	serverFeatures: ServerFeatures | undefined;
 	follows: Follow[];
 	wlDetailedView: WLDetailedViewOption[];
+	/** If seen credits should stand out on person pages. */
+	highlightSeen: boolean;
+	/** Turns `highlightSeen` off without changing the saved preference. */
+	highlightSeenPaused: boolean;
 	tags: Tag[];
 }
 
@@ -104,6 +108,8 @@ const _store: Store = $state({
 	serverFeatures: undefined,
 	follows: [],
 	wlDetailedView: [...defaultWLDetailedView],
+	highlightSeen: true,
+	highlightSeenPaused: false,
 	tags: [],
 });
 
@@ -176,12 +182,14 @@ export const beginTemporaryWatchedListState = () => {
 		return () => {};
 	}
 	temporaryWatchedListState = captureWatchedListState();
+	const originalHighlightSeen = _store.highlightSeen;
 
 	return () => {
 		if (!temporaryWatchedListState) return;
 		const original = temporaryWatchedListState;
 		temporaryWatchedListState = undefined;
 		applyWatchedListState(original);
+		_store.highlightSeen = originalHighlightSeen;
 	};
 };
 
@@ -315,6 +323,23 @@ export const store = {
 			console.debug("Store: Removed wlDetailedView");
 		}
 	},
+	get highlightSeen() {
+		return _store.highlightSeen && !_store.highlightSeenPaused;
+	},
+	set highlightSeen(v) {
+		_store.highlightSeen = v;
+		_store.highlightSeenPaused = false;
+		if (!temporaryWatchedListState) {
+			localStorage.setItem("highlightSeen", JSON.stringify(v));
+			console.debug("Store: Saved highlightSeen:", v);
+		}
+	},
+	get highlightSeenPaused() {
+		return _store.highlightSeenPaused;
+	},
+	set highlightSeenPaused(v) {
+		_store.highlightSeenPaused = v;
+	},
 	get tags() {
 		return _store.tags;
 	},
@@ -338,6 +363,7 @@ export const clearAllStores = () => {
 	store.serverFeatures = undefined;
 	store.follows = [];
 	store.wlDetailedView = [...defaultWLDetailedView];
+	store.highlightSeen = true;
 	store.tags = [];
 	clearActiveFilters();
 };
@@ -465,5 +491,7 @@ function rehydrateStore() {
 			$state.snapshot(store.wlDetailedView),
 		);
 	}
+	// Restore highlightSeen (on unless it was turned off)
+	_store.highlightSeen = localStorage.getItem("highlightSeen") !== "false";
 	console.info("rehydrateStore: Done.");
 }

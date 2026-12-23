@@ -58,6 +58,8 @@
 		hideIfNotOnList?: boolean;
 		/** Hide this poster without rebuilding its parent list. */
 		hidden?: boolean;
+		/** Darken the poster image while it isn't active (hovered/tapped). */
+		dimmed?: boolean;
 		// When provided, default click handlers will instead run this callback.
 		onClick?: (() => void) | undefined;
 		/**
@@ -81,6 +83,7 @@
 		publicListOwner = undefined,
 		hideIfNotOnList = false,
 		hidden = false,
+		dimmed = false,
 		publicRatingSettings = undefined,
 		onClick = undefined,
 		onUpdated = undefined,
@@ -387,6 +390,7 @@
 	onkeypress={() => console.log("on kpress")}
 	class={`${publicView ? "public-view " : ""}${posterActive ? "active " : ""}${watched?.pinned ? "pinned " : ""}${hidden || (hideIfNotOnList && !watched) ? "hidden " : ""}`}
 	class:just-deleted={justDeletedFromWatcheds}
+	class:dimmed
 >
 	<div
 		class={`container${!poster || posterImgLoaded == -1 ? " details-shown" : ""}`}
@@ -519,6 +523,13 @@
 			.container .inner .buttons {
 				pointer-events: none !important;
 			}
+		}
+	}
+
+	li.dimmed:not(.active) .container {
+		img,
+		.img-loader {
+			filter: brightness(0.4);
 		}
 	}
 

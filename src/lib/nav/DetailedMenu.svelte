@@ -25,6 +25,11 @@
 				hasPeopleSearch(searchTypes)),
 	);
 
+	let isPersonPage = $derived(
+		page.route?.id === "/(app)/person/[id]" ||
+			page.route?.id === "/(public)/lists/[id]/[username]/person/[personId]",
+	);
+
 	function detailClicked(d: WLDetailedViewOption) {
 		if (store.wlDetailedView.includes(d)) {
 			store.wlDetailedView = store.wlDetailedView.filter((a) => a !== d);
@@ -61,6 +66,14 @@
 	>
 		Progress
 	</button>
+	{#if isPersonPage}
+		<button
+			class={`plain ${store.highlightSeen ? "on" : ""}`}
+			onclick={() => (store.highlightSeen = !store.highlightSeen)}
+		>
+			Highlight Seen
+		</button>
+	{/if}
 	<button
 		class={`plain ${store.wlDetailedView?.includes("dateAdded") ? "on" : ""}`}
 		onclick={() => detailClicked("dateAdded")}

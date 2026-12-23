@@ -9,6 +9,7 @@ export type PersonPageState = {
 	sortOption: PersonSortOption;
 	creditsType: string;
 	creditFilter: PersonCreditFilter;
+	highlightSeenPaused: boolean;
 };
 
 const storageKeyPrefix = "person-page-state";
@@ -66,6 +67,7 @@ export function readPersonPageState(
 			sortOption?: unknown;
 			creditsType?: unknown;
 			creditFilter?: unknown;
+			highlightSeenPaused?: unknown;
 		};
 		const sortOption = normalizeSortOption(parsed.sortOption);
 		if (!sortOption || typeof parsed.creditsType !== "string") return;
@@ -74,6 +76,7 @@ export function readPersonPageState(
 			sortOption,
 			creditsType: parsed.creditsType,
 			creditFilter: parsedCreditFilter ?? "all",
+			highlightSeenPaused: parsed.highlightSeenPaused === true,
 		};
 	} catch {
 		return undefined;
