@@ -28,6 +28,7 @@ export type Icon =
 	| "compass"
 	| "document"
 	| "add"
+	| "minus"
 	| "arrow"
 	| "chevron"
 	| "search"
@@ -91,6 +92,7 @@ export interface PaginationResponse<T, U> {
 	page: number;
 	totalPages: number;
 	totalResults: number;
+	hiddenResults: number;
 	results: T[] | null;
 	meta?: U;
 }
@@ -652,6 +654,20 @@ export interface ImportedList {
 export interface Filters {
 	type: string[];
 	status: string[];
+	meta: {
+		thoughts?: boolean;
+		rated?: boolean;
+	};
+}
+
+export enum Sorts {
+	DateAdded = "DATEADDED",
+	LastChanged = "LASTCHANGED",
+	LastFinished = "LASTFIN",
+	Rating = "RATING",
+	Playtime = "PLAYTIME",
+	Alphabetical = "ALPHA",
+	DateReleased = "DATERELEASED",
 }
 
 export interface UserService extends UserServiceSettings {

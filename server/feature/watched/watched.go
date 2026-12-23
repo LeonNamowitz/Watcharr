@@ -27,11 +27,16 @@ type UserProvider interface {
 	UserGetSettings(userId uint) (entity.UserSettings, error)
 }
 
+type TagProvider interface {
+	GetTag(userId uint, tagId uint) (entity.Tag, error)
+}
+
 type Service struct {
 	db           *gorm.DB
 	cp           ContentProvider
 	gameProvider GameProvider
 	userProvider UserProvider
+	tagProvider  TagProvider
 }
 
 func NewService(
@@ -39,12 +44,14 @@ func NewService(
 	cp ContentProvider,
 	gameProvider GameProvider,
 	userProvider UserProvider,
+	tagProvider TagProvider,
 ) *Service {
 	return &Service{
 		db,
 		cp,
 		gameProvider,
 		userProvider,
+		tagProvider,
 	}
 }
 
@@ -88,6 +95,23 @@ func (s *Service) GetWatchedPage(
 		return *pRes, errors.New("failed to get user settings")
 	}
 
+	if extraProps != nil && extraProps.Public {
+		// Tags are private, so nobody else may ask which items are in one.
+		wr.Tag = 0
+		// This filter would reveal which items have private thoughts.
+		if util.Deref(userSettings.PrivateThoughts, false) {
+			wr.FilterThoughts = nil
+		}
+	}
+
+	if wr.Tag != 0 {
+		// Verify tag ownership by attempting retrieval with users id
+		_, err = s.tagProvider.GetTag(userId, wr.Tag)
+		if err != nil {
+			return *pRes, err
+		}
+	}
+
 	watched := new([]entity.Watched)
 	res := s.db.
 		Model(&entity.Watched{}).
@@ -114,6 +138,8 @@ func (s *Service) GetWatchedPage(
 	}
 
 	res = res.
+		Scopes(watchedRefineFilterTag(wr.Tag)).
+		Count(&pRes.MaximumResults).
 		Joins("Content").
 		Joins("Game").
 		Preload("Game.Poster").
@@ -232,7 +258,12 @@ func (s *Service) getPublicWatched(
 	// Now we know the user is public, return their list. Use the same paginated
 	// query as the normal watched page so the list owner's settings are applied
 	// to status filters too.
-	pRes, err := s.GetWatchedPage(userId, pp, wr, nil)
+	pRes, err := s.GetWatchedPage(
+		userId,
+		pp,
+		wr,
+		&domain.WatchedGetPageExtraProps{Public: true},
+	)
 	if err != nil {
 		slog.Error("getPublicWatched: Failed!", "error", err)
 		return util.PaginationResponse[entity.Watched, util.None]{}, errors.New("failed fetching the list")

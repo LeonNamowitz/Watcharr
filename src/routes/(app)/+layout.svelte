@@ -8,9 +8,9 @@
 	import tooltip from "@/lib/actions/tooltip";
 	import DetailedMenu from "@/lib/nav/DetailedMenu.svelte";
 	import FaceMenu from "@/lib/nav/FaceMenu.svelte";
-	import FilterMenu from "@/lib/nav/FilterMenu.svelte";
+	import FilterMenu from "@/lib/watched/refine/FilterMenu.svelte";
 	import NavShell from "@/lib/nav/NavShell.svelte";
-	import SortMenu from "@/lib/nav/SortMenu.svelte";
+	import SortMenu from "@/lib/watched/refine/SortMenu.svelte";
 	import {
 		hasPeopleSearch,
 		parseSearchTypes,
@@ -293,7 +293,7 @@
 			}}
 		>
 			<Icon i="eye" />
-			{#if store.activeFilters?.type?.length > 0 || store.activeFilters?.status?.length > 0 || (isLocalSearch && searchTypes.length > 0)}
+			{#if store.hasActiveFilters || (isLocalSearch && searchTypes.length > 0)}
 				<div class="indicator"></div>
 			{/if}
 		</button>
@@ -332,7 +332,7 @@
 			}}
 		>
 			<Icon i="filter" />
-			{#if store.activeFilters?.type?.length > 0 || store.activeFilters?.status?.length > 0 || (isLocalSearch && searchTypes.length > 0)}
+			{#if store.hasActiveFilters || (isLocalSearch && searchTypes.length > 0)}
 				<div class="indicator"></div>
 			{/if}
 		</button>

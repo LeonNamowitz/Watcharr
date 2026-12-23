@@ -9,6 +9,8 @@ interface PaginatedState<T, M> {
 	meta?: M;
 	page: number;
 	pageMax: number;
+	totalResults: number;
+	hiddenResults: number;
 	reqLoading: boolean;
 	reqLoadError: unknown;
 }
@@ -23,6 +25,8 @@ interface SavedListState {
 	meta?: unknown;
 	page: number;
 	pageMax: number;
+	totalResults: number;
+	hiddenResults: number;
 }
 
 interface ListSnapshot {
@@ -67,6 +71,8 @@ export function createListSnapshot<T, M>(
 			let meta: M | undefined;
 			let page = 0;
 			let pageMax = 1;
+			let totalResults = 0;
+			let hiddenResults = 0;
 
 			for (let currentPage = 1; currentPage <= savedPage; currentPage++) {
 				const response = await options.revalidatePage(
@@ -78,6 +84,8 @@ export function createListSnapshot<T, M>(
 				meta = response.meta;
 				page = response.page;
 				pageMax = response.totalPages;
+				totalResults = response.totalResults;
+				hiddenResults = response.hiddenResults;
 				if (currentPage >= pageMax) break;
 			}
 
@@ -86,6 +94,8 @@ export function createListSnapshot<T, M>(
 			loader.state.meta = meta;
 			loader.state.page = page;
 			loader.state.pageMax = pageMax;
+			loader.state.totalResults = totalResults;
+			loader.state.hiddenResults = hiddenResults;
 			loader.state.reqLoading = false;
 			loader.state.reqLoadError = undefined;
 			options.onRevalidated?.();
@@ -108,6 +118,8 @@ export function createListSnapshot<T, M>(
 				meta: structuredClone($state.snapshot(loader.state.meta)),
 				page: loader.state.page,
 				pageMax: loader.state.pageMax,
+				totalResults: loader.state.totalResults,
+				hiddenResults: loader.state.hiddenResults,
 			});
 			while (savedLists.size > MAX_SAVED_LISTS) {
 				const oldest = savedLists.keys().next().value;
@@ -126,6 +138,8 @@ export function createListSnapshot<T, M>(
 			loader.state.meta = structuredClone(saved.meta) as M | undefined;
 			loader.state.page = saved.page;
 			loader.state.pageMax = saved.pageMax;
+			loader.state.totalResults = saved.totalResults;
+			loader.state.hiddenResults = saved.hiddenResults;
 			loader.state.reqLoading = false;
 			loader.state.reqLoadError = undefined;
 			requestAnimationFrame(() => window.scrollTo(0, scrollY));

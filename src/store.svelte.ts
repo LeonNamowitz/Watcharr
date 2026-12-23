@@ -30,18 +30,27 @@ type WatchedListPreset = {
 const cloneFilters = (filters: Filters): Filters => ({
 	type: [...(filters.type ?? [])],
 	status: [...(filters.status ?? [])],
+	// Filters saved by older versions have no `meta`.
+	meta: { ...(filters.meta ?? {}) },
 });
+
+const hasMetaFilters = (filters: Filters) =>
+	Object.values(filters.meta ?? {}).some((v) => v !== undefined);
 
 const defaultWatchedListPresets: Record<
 	WatchedListPresetId,
 	WatchedListPreset
 > = {
 	watchlist: {
-		filters: { type: ["tv", "movie"], status: ["planned", "watching"] },
+		filters: {
+			type: ["tv", "movie"],
+			status: ["planned", "watching"],
+			meta: {},
+		},
 		sort: defaultSort,
 	},
 	recentlyWatched: {
-		filters: { type: ["tv", "movie"], status: ["finished"] },
+		filters: { type: ["tv", "movie"], status: ["finished"], meta: {} },
 		sort: ["LASTFIN", "DOWN"],
 	},
 };
@@ -74,6 +83,7 @@ interface Store {
 	serverFeatures: ServerFeatures | undefined;
 	follows: Follow[];
 	wlDetailedView: WLDetailedViewOption[];
+	showListSummary: boolean;
 	tags: Tag[];
 }
 
@@ -83,7 +93,7 @@ interface Store {
 const _store: Store = $state({
 	notifications: [],
 	activeSort: defaultSort,
-	activeFilters: { type: [], status: [] },
+	activeFilters: { type: [], status: [], meta: {} },
 	activeWatchedListPreset: undefined,
 	appTheme: "system",
 	sortAndFiltersForQueryParams: {},
@@ -95,6 +105,7 @@ const _store: Store = $state({
 	serverFeatures: undefined,
 	follows: [],
 	wlDetailedView: [...defaultWLDetailedView],
+	showListSummary: false,
 	tags: [],
 });
 
@@ -137,6 +148,14 @@ const updateSortAndFiltersForQueryParams = () => {
 			const s = store.activeFilters?.status?.join(",");
 			if (s) {
 				qp["status"] = s;
+			}
+			// Explicit checks, because `undefined` means the filter is not set.
+			const meta = store.activeFilters.meta;
+			if (meta?.thoughts !== undefined) {
+				qp["thoughts"] = meta.thoughts ? "1" : "0";
+			}
+			if (meta?.rated !== undefined) {
+				qp["rated"] = meta.rated ? "1" : "0";
 			}
 		}
 		_store.sortAndFiltersForQueryParams = qp;
@@ -202,8 +221,12 @@ export const store = {
 		return (
 			this.activeFilters &&
 			(this.activeFilters.status?.length > 0 ||
-				this.activeFilters.type?.length > 0)
+				this.activeFilters.type?.length > 0 ||
+				hasMetaFilters(this.activeFilters))
 		);
+	},
+	get hasActiveMetaFilters(): boolean {
+		return hasMetaFilters(this.activeFilters);
 	},
 	set activeFilters(v) {
 		_store.activeFilters = v;
@@ -294,6 +317,16 @@ export const store = {
 			console.debug("Store: Removed wlDetailedView");
 		}
 	},
+	/**
+	 * Show the item count and active filters above our lists.
+	 */
+	get showListSummary() {
+		return _store.showListSummary;
+	},
+	set showListSummary(v) {
+		_store.showListSummary = v;
+		localStorage.setItem("showListSummary", v ? "1" : "0");
+	},
 	get tags() {
 		return _store.tags;
 	},
@@ -317,12 +350,13 @@ export const clearAllStores = () => {
 	store.serverFeatures = undefined;
 	store.follows = [];
 	store.wlDetailedView = [...defaultWLDetailedView];
+	store.showListSummary = false;
 	store.tags = [];
 	clearActiveFilters();
 };
 
 export const clearActiveFilters = () => {
-	store.activeFilters = { type: [], status: [] };
+	store.activeFilters = { type: [], status: [], meta: {} };
 };
 
 export const setWatchedListMediaGroup = (mediaGroup: WatchedListMediaGroup) => {
@@ -392,7 +426,7 @@ function rehydrateStore() {
 	// Restore activeFilters
 	const filters = localStorage.getItem("activeFilterReal");
 	if (filters) {
-		_store.activeFilters = JSON.parse(filters);
+		_store.activeFilters = cloneFilters(JSON.parse(filters));
 		console.debug(
 			"rehydrateStore: Restored activeFilters:",
 			$state.snapshot(store.activeFilters),
@@ -444,5 +478,6 @@ function rehydrateStore() {
 			$state.snapshot(store.wlDetailedView),
 		);
 	}
+	_store.showListSummary = localStorage.getItem("showListSummary") === "1";
 	console.info("rehydrateStore: Done.");
 }

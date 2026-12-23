@@ -48,6 +48,27 @@
 		}
 
 		&:global(.wrapped li) {
+			/* `backwards` leaves no animated style behind, so hovered posters
+				still show above their neighbours once they have settled. */
+			animation: float-in 150ms ease backwards;
+			/* Each poster starts a little later, resetting each 40 elements
+				(our page size). Browsers without sibling-index() animate them
+				all at once. */
+			animation-delay: calc(mod(sibling-index() - 1, 40) * 25ms);
+
+			@media (prefers-reduced-motion: reduce) {
+				animation: none;
+			}
+		}
+
+		@keyframes float-in {
+			from {
+				translate: 0 100px;
+				opacity: 0;
+			}
+		}
+
+		&:global(.wrapped li) {
 			@media screen and (max-width: 390px) {
 				flex: 0 48.5%;
 			}

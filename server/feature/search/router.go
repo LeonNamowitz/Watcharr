@@ -476,7 +476,7 @@ func (r *Router) GetPublicListSearch(c *gin.Context) {
 		ownerID,
 		pp,
 		wpr,
-		&domain.WatchedGetPageExtraProps{Query: query},
+		&domain.WatchedGetPageExtraProps{Query: query, Public: true},
 	)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: "failed to search list"})

@@ -239,7 +239,18 @@ func main() {
 	userServicesService := services.NewService(db)
 	userManageService := user.NewManageService(db)
 	gameService := game.NewService(db, &br.Cfg.TWITCH)
-	watchedService := watched.NewService(db, contentService, gameService, userService)
+	tagService := tag.NewService(
+		db,
+		tmdbService,
+		path.Join(config.DataPath, "cache", "tag-suggestions"),
+	)
+	watchedService := watched.NewService(
+		db,
+		contentService,
+		gameService,
+		userService,
+		tagService,
+	)
 	watchedSeasonService := season.NewService(
 		db,
 		watchedService,
@@ -285,7 +296,6 @@ func main() {
 	defer statsIGDB.Close()
 	statsService := stats.NewService(db, statsTMDB, statsIGDB)
 	followService := follow.NewService(db)
-	tagService := tag.NewService(db, watchedService, tmdbService, path.Join(config.DataPath, "cache", "tag-suggestions"))
 	searchService := search.NewService(db, br.Cfg, tmdbService, watchedService)
 	discoverService := discover.NewService(db, br.Cfg, tmdbService)
 	importService := imprt.NewService(

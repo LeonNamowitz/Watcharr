@@ -64,7 +64,7 @@ func TestMetadataCachePersistsFacetsAndUsesCurrentOwnerData(t *testing.T) {
 
 	provider := &cacheTMDB{}
 	dir := t.TempDir()
-	first := NewService(db, nil, provider, dir)
+	first := NewService(db, provider, dir)
 	options, err := first.getSuggestionOptions(owner.ID, tag.ID, suggestionKindGenre)
 	if err != nil || len(options.Genres) != 1 || options.Genres[0].Count != 1 || provider.calls.Load() != 1 {
 		t.Fatalf("first scan: options=%+v err=%v calls=%d", options, err, provider.calls.Load())
@@ -74,7 +74,7 @@ func TestMetadataCachePersistsFacetsAndUsesCurrentOwnerData(t *testing.T) {
 		t.Fatalf("cache must contain only provider facets: %s, err=%v", data, err)
 	}
 	mustSave(t, db.Model(&content).Update("title", "Renamed").Error)
-	second := NewService(db, nil, provider, dir)
+	second := NewService(db, provider, dir)
 	candidates, err := second.GetCandidates(viewer.ID, otherTag.ID, suggestionKindGenre, 16, "", "", "", util.PaginationParams{Page: 1, Limit: 30})
 	if err != nil || len(candidates.Results) != 1 || candidates.Results[0].Media.Name != "Renamed" || candidates.Results[0].Media.Watched.ID != viewerItem.ID || provider.calls.Load() != 1 {
 		t.Fatalf("restart must reuse facets with current owner data: %+v err=%v calls=%d", candidates, err, provider.calls.Load())
@@ -87,7 +87,7 @@ func TestMetadataCachePersistsFacetsAndUsesCurrentOwnerData(t *testing.T) {
 	if err != nil || len(options.Genres) != 0 {
 		t.Fatal("warm cache must exclude newly tagged items")
 	}
-	third := NewService(db, nil, provider, dir)
+	third := NewService(db, provider, dir)
 	third.now = func() time.Time { return time.Now().Add(365 * 24 * time.Hour) }
 	if _, err := third.getSuggestionOptions(owner.ID, tag.ID, suggestionKindGenre); err != nil || provider.calls.Load() != 1 {
 		t.Fatal("old disk cache must be served without waiting for TMDB")
@@ -105,7 +105,7 @@ func TestSuggestionCategoriesShareOneLookup(t *testing.T) {
 	item := entity.Watched{UserID: owner.ID, ContentID: &content.ID, Status: entity.FINISHED}
 	mustSave(t, db.Create(&item).Error)
 	provider := &cacheTMDB{}
-	service := NewService(db, nil, provider)
+	service := NewService(db, provider)
 	for _, kind := range []suggestionKind{suggestionKindGameGenre, suggestionKindGameMode, suggestionKindGameCategory, suggestionKindGameFuture, suggestionKindFuture} {
 		if _, err := service.getSuggestionOptions(owner.ID, tag.ID, kind); err != nil {
 			t.Fatal(err)
@@ -130,7 +130,7 @@ func TestSuggestionCategoriesShareOneLookup(t *testing.T) {
 func TestMetadataCacheCoalescesRequestsAndRetriesFailures(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		provider := &cacheTMDB{delay: time.Second}
-		service := NewService(nil, nil, provider)
+		service := NewService(nil, provider)
 		content := entity.Content{TmdbID: 10, Type: entity.MOVIE}
 		item := entity.Watched{Content: &content}
 		other := entity.Watched{Content: &entity.Content{TmdbID: 11, Type: entity.MOVIE}}
@@ -173,7 +173,7 @@ func TestRefreshMetadataUpdatesOnlyMissingAndOldEntries(t *testing.T) {
 	mustSave(t, os.WriteFile(legacy, []byte("{}"), 0600))
 	refresh := func(age time.Duration, wantCalls int32) *Service {
 		t.Helper()
-		service := NewService(db, nil, provider, dir)
+		service := NewService(db, provider, dir)
 		service.now = func() time.Time { return time.Now().Add(age) }
 		service.RefreshMetadata()
 		if calls := provider.calls.Load(); calls != wantCalls {

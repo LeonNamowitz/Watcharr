@@ -101,6 +101,7 @@
 			filters: {
 				type: [],
 				status: [...allSearchStatuses],
+				meta: {},
 			},
 			preset: undefined,
 			detailedView: [...defaultWLDetailedView],

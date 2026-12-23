@@ -5,9 +5,9 @@
 	import Icon from "@/lib/Icon.svelte";
 	import tooltip from "@/lib/actions/tooltip";
 	import DetailedMenu from "@/lib/nav/DetailedMenu.svelte";
-	import FilterMenu from "@/lib/nav/FilterMenu.svelte";
+	import FilterMenu from "@/lib/watched/refine/FilterMenu.svelte";
 	import NavShell from "@/lib/nav/NavShell.svelte";
-	import SortMenu from "@/lib/nav/SortMenu.svelte";
+	import SortMenu from "@/lib/watched/refine/SortMenu.svelte";
 	import {
 		hasPeopleSearch,
 		parseSearchTypes,
@@ -91,6 +91,7 @@
 			filters: {
 				type: [],
 				status: ["planned", "watching", "finished", "hold", "dropped"],
+				meta: {},
 			},
 			preset: undefined,
 			detailedView: [...defaultWLDetailedView],
@@ -398,6 +399,7 @@
 					anchor={filterButtonEl}
 					showGames={true}
 					showTypes={true}
+					showThoughts={false}
 					searchTypes={isSearchActive ? searchTypes : undefined}
 					onSearchTypesChange={isSearchActive
 						? setActiveSearchTypes

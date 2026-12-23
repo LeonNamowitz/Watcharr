@@ -235,6 +235,7 @@
 			filters: {
 				type: [],
 				status: ["planned", "watching", "finished", "hold", "dropped"],
+				meta: {},
 			},
 			preset: undefined,
 			detailedView: [...defaultWLDetailedView],

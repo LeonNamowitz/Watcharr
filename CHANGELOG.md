@@ -2,6 +2,68 @@
 
 These changes are awaiting release:
 
+# [4.5.1] - 2026-12-08T03:25:00Z
+
+## Fixed
+
+- Trakt Import: Replaced API import with trakt data export zip support.
+- Trakt Import: Support importing lists (as tags).
+
+# [4.5.0] - 2026-12-06T18:00:00Z
+
+<img width="500" alt="example of new homepage and animation" src="./changelog/4.5.0/0.webp" />
+
+## Added
+
+- Created RefinePageTitle to show title, total results, active sort, active filters and Sort/Filter buttons.
+- PosterList: float-in animation for posters.
+- GetWatchedPage: Return `hiddenResults` property (added to PaginationResponse) so frontend can display the number of hidden items because of active filters.
+- Created `dismissable` attachment so we can easily support dismissing menus (initially used on our nav/page menus).
+  - Clicking anywhere but the menu (ie into the page), pressing ESC, scrolling or navigating counts as a dismiss (our menus now have this support, clicking elsewhere and pressing ESC being new features).
+- Filters: `Thoughts` filter (has or not thoughts/review).
+- Filters: `Rated` filter (has or not a rating).
+- (API) GetPublicWatched: Support filtering for tag.
+- ExtraDetails: Added media type, release date and rating.
+- ExtraDetails: Change color of chips on posters depending on your status.
+  - PLANNED...-> $success (green)
+  - WATCHING..-> $info (blue)
+  - HELD......-> $warn (orange)
+  - DROPPED...-> $error (red)
+
+## Changed
+
+- Moved `Sort` and `Filter` nav menu buttons into the page.
+- ExtraDetails: Redesigned extra details for posters so each element is a chip. They now take up less room over the poster (compared to previous big box design) so there's less obstruction of art.
+- ExtraDetails: Don't show year on date details when it is the current year.
+- DetailedMenu: `Status & Rating` are now two separate `Status` and `Rating` toggles (If you used the removed dual option, you need to manually re-enable the `Rating` detail if you want it).
+- (BREAKING FOR API CONSUMERS) Folded `/tag/:id/watched` into the main `/watched` endpoint, exposed with the query parameter `tag`. If you use the API directly and were using the tag endpoint for getting its watched entries, move to using the main watched endpoint. Moving to the main watched endpoint allows us to get rid of hacky logic for loading the correct entries, it's also easier to use.
+- (BREAKING FOR API CONSUMERS) `/tag/:id` no longer returns any watched data, it now simply returns tag details.
+- ExtraDetails: Lower font size from 14px to 12px (should still be readable, but now more can fit in one row).
+- ExtraDetails: Allow being shown on any page (removed restriction to only main list and search pages). Nav button is always visible now too.
+
+## Fixed
+
+- HorizontalList: Align items to left instead of adding space between. Ex: Fixes awkward space between when there are only 2 cast members. (thanks to [@Kiddo4993] for patching!)
+- Icon: Correct "filter" color and "sort" size.
+- GetWatchedList: Add missing return after writing error message (fixing invalid response when GetWatchedPage failed).
+- Menu: Make menu scrollable when window height cant accomodate entire menu height.
+
+## Maintenance
+
+- Removed `stayInView` action.
+- CountBadge: Support passing `count` as string.
+- PageTitle: Support `countBadge`.
+- PageTitle: Support `middle` and `right` snippets and cleaner nav splitting that drops `middle` to newline.
+- Menu: Remove manual positioning props for `trackEl` replacement which tracks the opening button for us. Also simplified props.
+- Nav: Moved right buttons to their own component `Buttons`.
+- (app)/+layout.svelte: Remove media queries that never did anything.
+- Media Pages: Removed `position: relative;` from `.content` styles.
+- Sort: Make sort modes strictly typed (ts enum).
+- Menu: Make global `span` style restricted to `span.menu-note`.
+- Created `SwitchTri` component, a 3 way switch similar to our current 2 way switch (Checkbox).
+- FilterMenu: Use `store.hasActiveFilters` instead of using own duplicate check.
+- rehydrateStore: Move each restore to its own function and add error handling.
+
 # [4.4.0] - 2026-11-18T17:07:00Z
 
 <img width="500" alt="example of Christopher Nolan's page correctly displaying the movies they have directed." src="./changelog/4.4.0/0.png" />
@@ -36,6 +98,10 @@ These changes are awaiting release:
 - ActivityEditor: Refactor date/time options (simplified logic and moved to new DateInput and TimeInput components).
 - Error: Support `string` errors being passed in and new `margin` prop for overriding default style.
 - `.small-scrollbar` style: Remove -webkit-scrollbar styling and just keep the scrollbar-width property since it is supported in chromium now (a long time ago).
+
+## Etc
+
+- **Package**: [GitHub CR](https://github.com/orgs/sbondCo/packages/container/watcharr/1591225516?tag=v4.4.0) or [Docker Hub](https://hub.docker.com/layers/sbondco/watcharr/v4.4.0/images/sha256-c8a26b6c62c1df08a3ec2b51c3e68b561ba6185c0fb3e733957c7dfae7f6f3da).
 
 # [4.3.0] - 2026-10-24T21:51:00Z
 
@@ -1954,7 +2020,9 @@ Welcome to Watcharr :popcorn:, hope it is enjoyed and improves anyone's experien
 
 <!-- Version Changelog References (newest first) -->
 
-[Unreleased]: https://github.com/sbondCo/Watcharr/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/sbondCo/Watcharr/compare/v4.5.1...HEAD
+[4.5.1]: https://github.com/sbondCo/Watcharr/compare/v4.5.0...v4.5.1
+[4.5.0]: https://github.com/sbondCo/Watcharr/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/sbondCo/Watcharr/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/sbondCo/Watcharr/compare/v4.2.2...v4.3.0
 [4.2.2]: https://github.com/sbondCo/Watcharr/compare/v4.2.1...v4.2.2
@@ -2071,3 +2139,4 @@ Welcome to Watcharr :popcorn:, hope it is enjoyed and improves anyone's experien
 [@fjacques-2025]: https://github.com/fjacques-2025
 [@kats1123]: https://github.com/kats1123
 [@Terence-D]: https://github.com/Terence-D
+[@Kiddo4993]: https://github.com/Kiddo4993

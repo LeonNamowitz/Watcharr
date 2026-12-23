@@ -133,7 +133,7 @@ func TestSuggestionsUseExactMetadataAndPreservePartialResults(t *testing.T) {
 		failMovie: map[string]bool{"30": true},
 		failShow:  map[string]bool{},
 	}
-	service := NewService(db, nil, provider)
+	service := NewService(db, provider)
 	service.now = func() time.Time {
 		return time.Date(2026, time.September, 9, 12, 0, 0, 0, time.UTC)
 	}
@@ -288,7 +288,7 @@ func TestSuggestionOptionsExposeAllSkippedItems(t *testing.T) {
 	mustSave(t, db.Create(&content).Error)
 	mustSave(t, db.Create(&entity.Watched{UserID: user.ID, ContentID: &content.ID, Status: entity.PLANNED}).Error)
 
-	service := NewService(db, nil, &suggestionTMDB{failMovie: map[string]bool{"70": true}})
+	service := NewService(db, &suggestionTMDB{failMovie: map[string]bool{"70": true}})
 	options, err := service.GetSuggestionOptions(user.ID, tag.ID)
 	if err != nil {
 		t.Fatalf("all-skipped suggestions failed: %v", err)
@@ -308,7 +308,7 @@ func TestSuggestionOptionsAllowLibrariesWithoutTMDBContent(t *testing.T) {
 	mustSave(t, db.Create(&game).Error)
 	mustSave(t, db.Create(&entity.Watched{UserID: user.ID, GameID: &game.ID, Status: entity.FINISHED}).Error)
 
-	options, err := NewService(db, nil, nil).GetSuggestionOptions(user.ID, tag.ID)
+	options, err := NewService(db, nil).GetSuggestionOptions(user.ID, tag.ID)
 	if err != nil {
 		t.Fatalf("game-only suggestions failed: %v", err)
 	}
@@ -336,13 +336,13 @@ func TestBulkAddWatchedIsOwnerScopedAtomicAndIdempotent(t *testing.T) {
 		mustSave(t, db.Create(&items[i]).Error)
 	}
 
-	if _, err := NewService(db, nil, nil).BulkAddWatched(owner.ID, tag.ID, []uint{items[0].ID, items[0].ID}); err == nil {
+	if _, err := NewService(db, nil).BulkAddWatched(owner.ID, tag.ID, []uint{items[0].ID, items[0].ID}); err == nil {
 		t.Fatal("duplicate watched ids should fail")
 	}
-	if _, err := NewService(db, nil, nil).BulkAddWatched(owner.ID, tag.ID, []uint{items[0].ID, items[2].ID}); err == nil {
+	if _, err := NewService(db, nil).BulkAddWatched(owner.ID, tag.ID, []uint{items[0].ID, items[2].ID}); err == nil {
 		t.Fatal("foreign watched id should fail")
 	}
-	if _, err := NewService(db, nil, nil).BulkAddWatched(owner.ID, foreignTag.ID, []uint{items[0].ID}); err == nil {
+	if _, err := NewService(db, nil).BulkAddWatched(owner.ID, foreignTag.ID, []uint{items[0].ID}); err == nil {
 		t.Fatal("foreign tag should fail")
 	}
 	var count int64
@@ -351,7 +351,7 @@ func TestBulkAddWatchedIsOwnerScopedAtomicAndIdempotent(t *testing.T) {
 		t.Fatalf("failed bulk request added %d rows", count)
 	}
 
-	service := NewService(db, nil, nil)
+	service := NewService(db, nil)
 	added, err := service.BulkAddWatched(owner.ID, tag.ID, []uint{items[0].ID, items[1].ID})
 	if err != nil || added != 2 {
 		t.Fatalf("bulk add = (%d, %v), want (2, nil)", added, err)

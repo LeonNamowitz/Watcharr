@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { store, clearActiveFilters } from "@/store.svelte";
 	import type { Filters } from "@/types";
-	import Icon from "../Icon.svelte";
-	import tooltip from "../actions/tooltip";
-	import Menu, { type MenuConfig } from "../Menu.svelte";
+	import Icon from "@/lib/Icon.svelte";
+	import tooltip from "@/lib/actions/tooltip";
+	import Menu, { type MenuConfig } from "@/lib/Menu.svelte";
+	import SwitchTri from "@/lib/SwitchTri.svelte";
 	import { SearchType } from "@/types";
 	import {
 		toggleSearchType,
@@ -15,6 +16,7 @@
 		anchor?: HTMLElement;
 		showGames?: boolean;
 		showTypes?: boolean;
+		showThoughts?: boolean;
 		searchTypes?: SelectableSearchType[];
 		onSearchTypesChange?: (types: SelectableSearchType[]) => void;
 	}
@@ -24,12 +26,14 @@
 		anchor,
 		showGames = store.serverFeatures?.games,
 		showTypes = true,
+		showThoughts = true,
 		searchTypes,
 		onSearchTypesChange,
 	}: Props = $props();
 	let controlledTypes = $derived(searchTypes !== undefined);
 	let hasFilters = $derived(
 		store.activeFilters.status.length > 0 ||
+			store.hasActiveMetaFilters ||
 			(controlledTypes
 				? (searchTypes?.length ?? 0) > 0
 				: store.activeFilters.type.length > 0),
@@ -49,7 +53,7 @@
 		filterClicked("type", watchedType);
 	}
 
-	function filterClicked(type: keyof Filters, f: string) {
+	function filterClicked(type: Exclude<keyof Filters, "meta">, f: string) {
 		if (store.activeFilters[type]?.includes(f)) {
 			store.activeFilters[type] = store.activeFilters[type]?.filter(
 				(a) => a !== f,
@@ -58,6 +62,15 @@
 			store.activeFilters[type] = [...store.activeFilters[type], f];
 		}
 		store.activeFilters = store.activeFilters;
+		window.scrollTo({ top: 0 });
+	}
+
+	function metaSwitched(type: keyof Filters["meta"], on: boolean | undefined) {
+		// Assign a new object so the store setter saves the change.
+		store.activeFilters = {
+			...store.activeFilters,
+			meta: { ...store.activeFilters.meta, [type]: on },
+		};
 		window.scrollTo({ top: 0 });
 	}
 </script>
@@ -145,6 +158,27 @@
 	>
 		dropped
 	</button>
+	<h4 class="norm sm-caps">meta</h4>
+	<div class="meta-filter">
+		{#if showThoughts}
+			<div class="tri">
+				<div class="tri-name">Thoughts</div>
+				<SwitchTri
+					label="Thoughts"
+					value={store.activeFilters.meta.thoughts}
+					onSwitch={(on) => metaSwitched("thoughts", on)}
+				/>
+			</div>
+		{/if}
+		<div class="tri">
+			<div class="tri-name">Rated</div>
+			<SwitchTri
+				label="Rated"
+				value={store.activeFilters.meta.rated}
+				onSwitch={(on) => metaSwitched("rated", on)}
+			/>
+		</div>
+	</div>
 </Menu>
 
 <style lang="scss">
@@ -220,6 +254,24 @@
 					background-color: $accent-color-hover;
 				}
 			}
+		}
+	}
+
+	.meta-filter {
+		display: flex;
+		flex-flow: column;
+		gap: 8px;
+	}
+
+	.tri {
+		display: flex;
+		flex-flow: row;
+		align-items: center;
+		gap: 5px;
+
+		.tri-name {
+			margin-right: auto;
+			font-size: 14px;
 		}
 	}
 </style>

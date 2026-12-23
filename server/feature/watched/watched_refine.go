@@ -78,6 +78,32 @@ func refineFilterStatus(
 	}
 }
 
+// Applies meta 'Thoughts' filter.
+func refineFilterThoughts(db *gorm.DB, b *bool) {
+	if b == nil {
+		return
+	}
+	v := *b
+	if v {
+		db.Where("watcheds.thoughts IS NOT NULL AND watcheds.thoughts != ''")
+		return
+	}
+	db.Where("watcheds.thoughts IS NULL OR watcheds.thoughts = ''")
+}
+
+// Applies meta 'Rated' filter.
+func refineFilterRated(db *gorm.DB, b *bool) {
+	if b == nil {
+		return
+	}
+	v := *b
+	if v {
+		db.Where("watcheds.rating IS NOT NULL AND watcheds.rating != 0")
+		return
+	}
+	db.Where("watcheds.rating IS NULL OR watcheds.rating = 0")
+}
+
 // Applies sorts to list.
 // Takes in userId of user who owns the list we are sorting, since some sorts
 // may require it for subqueries (eg LastFinished).
@@ -211,6 +237,24 @@ func refineSortPinned(db *gorm.DB) {
 	})
 }
 
+// GORM SCOPE. Applies Tag filter.
+//
+// This isn't included in the `watchedRefineFilter` scope because the queries
+// need control over where a COUNT is ran for the MaximumResults.
+//
+// **IMPORTANT NOTE**: tagID must be verified for ownership outside this func!
+func watchedRefineFilterTag(tagID uint) func(db *gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		if tagID == 0 {
+			return db
+		}
+		return db.Where(`EXISTS (
+			SELECT 1 FROM watched_tags wt
+			WHERE wt.watched_id = watcheds.id AND wt.tag_id = ?
+		)`, tagID)
+	}
+}
+
 // list data.
 // gorm scope for applying filters to watched
 func watchedRefineFilter(
@@ -221,6 +265,8 @@ func watchedRefineFilter(
 		// Apply filters
 		refineFilterType(db, wr.FilterType)
 		refineFilterStatus(db, wr.FilterStatus, userSettings)
+		refineFilterThoughts(db, wr.FilterThoughts)
+		refineFilterRated(db, wr.FilterRated)
 		return db
 	}
 }

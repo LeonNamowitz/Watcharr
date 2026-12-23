@@ -1,14 +1,16 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
+	import CountBadge from "./CountBadge.svelte";
 
 	interface Props {
 		title: string;
 		row?: boolean;
-		children: Snippet;
+		children?: Snippet;
 		actions?: Snippet;
+		countBadge?: number | string;
 	}
 
-	let { title, row = true, children, actions }: Props = $props();
+	let { title, row = true, children, actions, countBadge }: Props = $props();
 </script>
 
 <div class="results-filters-header" class:row>
@@ -20,7 +22,10 @@
 	{:else}
 		<h2>{title}</h2>
 	{/if}
-	{@render children()}
+	{#if countBadge !== undefined}
+		<CountBadge count={countBadge} />
+	{/if}
+	{@render children?.()}
 </div>
 
 <style lang="scss">

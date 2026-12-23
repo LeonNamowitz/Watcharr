@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from "$app/state";
 	import { store } from "@/store.svelte";
-	import Menu, { type MenuConfig } from "../Menu.svelte";
+	import Menu, { type MenuConfig } from "@/lib/Menu.svelte";
 
 	interface Props {
 		conf?: MenuConfig;

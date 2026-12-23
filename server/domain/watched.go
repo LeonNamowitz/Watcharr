@@ -45,6 +45,12 @@ type WatchedGetPageRequest struct {
 	// Filtering options.
 	FilterType   []util.SupportedMedia  `form:"type" collection_format:"csv"`
 	FilterStatus []entity.WatchedStatus `form:"status" collection_format:"csv"`
+	// Has thoughts.
+	FilterThoughts *bool `form:"thoughts"`
+	// Has a rating.
+	FilterRated *bool `form:"rated"`
+	// Is in this tag id.
+	Tag uint `form:"tag"`
 }
 
 type WatchedGetPageExtraProps struct {
@@ -52,6 +58,9 @@ type WatchedGetPageExtraProps struct {
 	WatchedIds []int
 	// Only get watched items where content matches this query.
 	Query string
+	// The page is for someone other than the list owner, so filters that would
+	// reveal the owners private data are ignored.
+	Public bool
 }
 
 type WatchedDto struct {

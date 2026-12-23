@@ -24,7 +24,7 @@ func TestUpdateWatchedGamePlaytime(t *testing.T) {
 	}
 	mustCreate(t, db.Create(&watched).Error)
 
-	service := NewService(db, nil, nil, nil)
+	service := NewService(db, nil, nil, nil, nil)
 
 	hours := uint(42)
 	if _, err := service.UpdateWatched(user.ID, watched.ID, domain.WatchedUpdateRequest{
@@ -115,7 +115,7 @@ func TestUpdateWatchedRejectsPlaytimeForNonGameAndOtherUser(t *testing.T) {
 	mustCreate(t, db.Create(&movieWatched).Error)
 	mustCreate(t, db.Create(&gameWatched).Error)
 
-	service := NewService(db, nil, nil, nil)
+	service := NewService(db, nil, nil, nil, nil)
 	hours := uint(8)
 	if _, err := service.UpdateWatched(owner.ID, movieWatched.ID, domain.WatchedUpdateRequest{
 		PlaytimeHours: &hours,

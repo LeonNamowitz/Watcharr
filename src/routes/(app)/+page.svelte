@@ -11,6 +11,7 @@
 	import infScroll from "@/lib/util/infScroll";
 	import { createListSnapshot } from "@/lib/util/listNavigation.svelte";
 	import paginatedLoader from "@/lib/util/paginatedLoader.svelte";
+	import RefinePageTitle from "@/lib/watched/refine/RefinePageTitle.svelte";
 	import { clearActiveFilters, store } from "@/store.svelte";
 	import { type Media, type PaginationResponse } from "@/types";
 	import { onDestroy, untrack } from "svelte";
@@ -98,6 +99,14 @@
 > -->
 
 <WatchedListShortcuts showGames={Boolean(store.serverFeatures?.games)} />
+
+{#if store.showListSummary}
+	<RefinePageTitle
+		title="Your List"
+		totalResults={dataLoader.state.totalResults}
+		hiddenResults={dataLoader.state.hiddenResults}
+	/>
+{/if}
 
 <PosterList>
 	{#if dataLoader.state.data?.length > 0}

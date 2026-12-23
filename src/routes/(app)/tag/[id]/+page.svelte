@@ -14,6 +14,7 @@
 	import paginatedLoader, {
 		PaginatedLoaderRunFnAction,
 	} from "@/lib/util/paginatedLoader.svelte";
+	import RefinePageTitle from "@/lib/watched/refine/RefinePageTitle.svelte";
 	import { clearActiveFilters, store } from "@/store.svelte.js";
 	import type { Media, PaginationResponse } from "@/types";
 	import { onDestroy, untrack } from "svelte";
@@ -35,6 +36,7 @@
 		[x: string]: unknown;
 	} = $derived({
 		page: dataLoader.state.page + 1,
+		tag: meta.tagId,
 		...store.sortAndFiltersForQueryParams,
 	});
 
@@ -48,13 +50,10 @@
 			console.warn("load: Missing tag id!");
 			return;
 		}
-		const r = await req.get<PaginationResponse<Media, undefined>>(
-			`/tag/${meta.tagId}/watched`,
-			{
-				params: nextLoadParams,
-				signal,
-			},
-		);
+		const r = await req.get<PaginationResponse<Media, undefined>>("/watched", {
+			params: nextLoadParams,
+			signal,
+		});
 		scroll.dataLoaded();
 		return r;
 	}
@@ -129,6 +128,14 @@
 			</div>
 		</div>
 	</div>
+
+	{#if store.showListSummary}
+		<RefinePageTitle
+			title="Tag"
+			totalResults={dataLoader.state.totalResults}
+			hiddenResults={dataLoader.state.hiddenResults}
+		/>
+	{/if}
 
 	<PosterList>
 		{#if dataLoader.state.data?.length > 0}
