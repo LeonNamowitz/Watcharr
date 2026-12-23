@@ -66,7 +66,7 @@ func TestStatsLegacyFinishYearsAreAvailable(t *testing.T) {
 	for _, media := range []entity.ContentType{entity.MOVIE, entity.SHOW} {
 		t.Run(string(media), func(t *testing.T) {
 			db := testutil.SetupDB(t)
-			owner := entity.User{Username: "legacy-hours-owner", Password: "password"}
+			owner := entity.User{Username: "legacy-hours-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 			if err := db.Create(&owner).Error; err != nil {
 				t.Fatal(err)
 			}
@@ -158,7 +158,7 @@ func (runtimeTMDB) SeasonDetails(_, season string) (tmdb.SeasonDetails, error) {
 
 func TestHoursUseAverageEpisodeRuntimeWhenShowHasNone(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "runtime-owner", Password: "password"}
+	owner := entity.User{Username: "runtime-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	content := entity.Content{TmdbID: 5, Type: entity.SHOW, Title: "No runtime"}
 	db.Create(&content)

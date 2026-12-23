@@ -51,7 +51,9 @@ func (r *Router) UpdateLayout(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"sectionOrder": order})
 }
-func (r *Router) GetPrivateStats(c *gin.Context) { r.respond(c, c.MustGet("userId").(uint), false) }
+func (r *Router) GetPrivateStats(c *gin.Context) {
+	r.respond(c, c.MustGet("userId").(uint), false, false)
+}
 func (r *Router) GetPublicStats(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil || id == 0 {
@@ -70,9 +72,9 @@ func (r *Router) GetPublicStats(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, router.ErrorResponse{Error: "unable to load stats"})
 		return
 	}
-	r.respond(c, uint(id), owner.PrivateThoughts != nil && *owner.PrivateThoughts)
+	r.respond(c, uint(id), owner.PrivateThoughts != nil && *owner.PrivateThoughts, true)
 }
-func (r *Router) respond(c *gin.Context, id uint, hideReviews bool) {
+func (r *Router) respond(c *gin.Context, id uint, hideReviews, public bool) {
 	q, err := queryFromContext(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
@@ -86,6 +88,10 @@ func (r *Router) respond(c *gin.Context, id uint, hideReviews bool) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, router.ErrorResponse{Error: "unable to load stats"})
 		return
+	}
+	if public {
+		// It comes from the owner's country setting, which isn't public.
+		data.TimeZone = ""
 	}
 	c.Header("Cache-Control", "no-store")
 	respondCompressed(c, data)
@@ -111,8 +117,10 @@ func respondCompressed(c *gin.Context, data any) {
 		slog.Debug("Stats: failed writing response", "error", err)
 	}
 }
+
+// Without a year, the service uses the current one in the owner's time zone.
 func queryFromContext(c *gin.Context) (Query, error) {
-	q := Query{Scope: ScopeYear, Year: statsNow().Year(), Media: c.DefaultQuery("media", "movie")}
+	q := Query{Scope: ScopeYear, Media: c.DefaultQuery("media", "movie")}
 	if c.Query("year") == "all" {
 		q.Scope = ScopeLifetime
 		q.Year = 0

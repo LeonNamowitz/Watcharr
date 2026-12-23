@@ -38,8 +38,8 @@ func (episodeTMDB) EpisodeCredits(string, string, string) (tmdb.ContentCredits, 
 
 func TestEpisodeActivityRatingsAndCast(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "tv-episodes", Password: "password"}
-	other := entity.User{Username: "other-episodes", Password: "password"}
+	owner := entity.User{Username: "tv-episodes", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
+	other := entity.User{Username: "other-episodes", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	for _, u := range []*entity.User{&owner, &other} {
 		if err := db.Create(u).Error; err != nil {
 			t.Fatal(err)
@@ -144,7 +144,7 @@ func TestEpisodeActivityRatingsAndCast(t *testing.T) {
 
 func TestEpisodeRatedBeforeFinishingCountsOnce(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "rated-first", Password: "password"}
+	owner := entity.User{Username: "rated-first", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	show := entity.Content{TmdbID: 607, Title: "Show", Type: entity.SHOW}
 	db.Create(&show)

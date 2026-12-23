@@ -153,7 +153,7 @@ func (f cancelledStatsTransport) RoundTrip(r *http.Request) (*http.Response, err
 
 func TestStatsCancellationStopsEnrichmentQueueAndHTTP(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "cancel-owner", Password: "password"}
+	owner := entity.User{Username: "cancel-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}

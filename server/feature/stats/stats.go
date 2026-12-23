@@ -31,6 +31,8 @@ type Query struct {
 	Year        int
 	Media       string
 	HideReviews bool
+	// Time zone of the stats owner, set by the service.
+	location *time.Location
 }
 
 type TMDBProvider interface {
@@ -71,6 +73,7 @@ type StatsResponse struct {
 	Languages            []BarStat         `json:"languages"`
 	Studios              []PersonStat      `json:"studios"`
 	Year                 int               `json:"year,omitempty"`
+	TimeZone             string            `json:"timeZone,omitempty"`
 	AvailableYears       []int             `json:"availableYears"`
 	Summary              Summary           `json:"summary"`
 	History              []HistoryPoint    `json:"history"`
@@ -323,12 +326,17 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 	if q.Scope != ScopeLifetime && q.Scope != ScopeYear {
 		return StatsResponse{}, errors.New("invalid stats scope")
 	}
+	var owner entity.User
+	if err := s.db.Preload("Avatar").First(&owner, userID).Error; err != nil {
+		return StatsResponse{}, errors.New("failed to load stats owner")
+	}
+	q.location = ownerLocation(owner)
 	if q.Scope == ScopeYear && q.Year == 0 {
-		q.Year = statsNow().Year()
+		q.Year = q.now().Year()
 	}
 
 	if q.Media == "game" {
-		return s.getGameStats(userID, q)
+		return s.getGameStats(owner, q)
 	}
 
 	var watched []entity.Watched
@@ -343,10 +351,6 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 	if q.Media != "movie" && q.Media != "tv" {
 		return StatsResponse{}, errors.New("invalid stats media")
 	}
-	var owner entity.User
-	if err := s.db.Preload("Avatar").First(&owner, userID).Error; err != nil {
-		return StatsResponse{}, errors.New("failed to load stats owner")
-	}
 	records := make([]*watchedRecord, 0, len(watched))
 	availableYears := map[int]bool{}
 	for i := range watched {
@@ -356,7 +360,7 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 		}
 		r := &watchedRecord{watched: watched[i], content: watched[i].Content}
 		for _, activity := range watched[i].Activity {
-			date := effectiveDate(activity.CreatedAt, activity.CustomDate)
+			date := q.effectiveDate(activity.CreatedAt, activity.CustomDate)
 			if topLevelStatus(activity) != "" {
 				availableYears[date.Year()] = true
 			}
@@ -375,12 +379,12 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 			r.firstPlay = &first
 		}
 		if hasLegacyFinish(r) {
-			availableYears[r.watched.CreatedAt.In(statsLocation).Year()] = true
+			availableYears[q.in(r.watched.CreatedAt).Year()] = true
 		}
 		records = append(records, r)
 	}
 
-	availableYears[statsNow().Year()] = true
+	availableYears[q.now().Year()] = true
 	allRecords := records
 	records = filterMedia(records, q.Media)
 	years := make([]int, 0, len(availableYears))
@@ -402,7 +406,7 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 	}
 	allEpisodes := episodeRecords
 	if q.Media == "tv" && q.Scope == ScopeYear {
-		allEpisodes, err = s.loadEpisodes(records, Query{Scope: ScopeLifetime, Media: "tv"}, availableYears)
+		allEpisodes, err = s.loadEpisodes(records, Query{Scope: ScopeLifetime, Media: "tv", location: q.location}, availableYears)
 		if err != nil {
 			return StatsResponse{}, err
 		}
@@ -446,6 +450,7 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 		Languages:      buildLanguageBars(scopeRecords, metadata),
 		Studios:        buildStudios(scopeRecords, metadata),
 		Year:           q.Year,
+		TimeZone:       q.location.String(),
 		AvailableYears: years,
 		History:        buildHistory(allRecords, q.HideReviews),
 		Decades:        decades,
@@ -475,7 +480,7 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 	response.Calendar = buildCalendar(activityRecords)
 	response.Activity = buildActivity(activityRecords)
 	if q.Scope == ScopeYear {
-		response.Activity = fillActivity(response.Activity, activityRecords, q.Year, statsNow())
+		response.Activity = fillActivity(response.Activity, activityRecords, q.Year, q.now())
 	}
 	response.Milestones = buildMilestones(scopeRecords, metadata)
 	response.Breakdown = buildBreakdown(scopeRecords, records, q, metadata)
@@ -498,13 +503,6 @@ func (s *Service) getStats(userID uint, q Query) (StatsResponse, error) {
 		response.ReviewLengths = buildReviewLengths(reviews)
 	}
 	return response, nil
-}
-
-func effectiveDate(created time.Time, custom *time.Time) time.Time {
-	if custom != nil {
-		return custom.In(statsLocation)
-	}
-	return created.In(statsLocation)
 }
 
 func isAddActivity(activityType entity.ActivityType) bool {

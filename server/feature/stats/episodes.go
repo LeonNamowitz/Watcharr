@@ -33,7 +33,7 @@ type episodeActivity struct {
 
 // Decodes the add and status activity of a show once, grouped by episode, as
 // decoding all of it for each episode is slow for long shows.
-func episodeActivities(activities []entity.Activity) map[episodeNumbers][]episodeActivity {
+func episodeActivities(activities []entity.Activity, q Query) map[episodeNumbers][]episodeActivity {
 	result := map[episodeNumbers][]episodeActivity{}
 	for _, activity := range activities {
 		added := activity.Type == entity.EPISODE_ADDED || activity.Type == entity.EPISODE_ADDED_JF || activity.Type == entity.EPISODE_ADDED_PLEX
@@ -50,7 +50,7 @@ func episodeActivities(activities []entity.Activity) map[episodeNumbers][]episod
 		}
 		key := episodeNumbers{payload.Season, payload.Episode}
 		result[key] = append(result[key], episodeActivity{
-			id: activity.ID, date: effectiveDate(activity.CreatedAt, activity.CustomDate), added: added, status: payload.Status,
+			id: activity.ID, date: q.effectiveDate(activity.CreatedAt, activity.CustomDate), added: added, status: payload.Status,
 		})
 	}
 	return result
@@ -78,12 +78,12 @@ func (s *Service) loadEpisodes(records []*watchedRecord, q Query, years map[int]
 		ep := &episodes[i]
 		parent := parents[ep.WatchedID]
 		if activities[ep.WatchedID] == nil {
-			activities[ep.WatchedID] = episodeActivities(parent.watched.Activity)
+			activities[ep.WatchedID] = episodeActivities(parent.watched.Activity, q)
 		}
 		dates := []time.Time{}
 		var firstPlay *time.Time
 		var firstPlayID uint
-		ratedDate := ep.CreatedAt.In(statsLocation)
+		ratedDate := q.in(ep.CreatedAt)
 		episodeEvents := activities[ep.WatchedID][episodeNumbers{ep.SeasonNumber, ep.EpisodeNumber}]
 		// Adding an episode without a status (eg by rating it) only stands in for
 		// the finish if that isn't recorded separately.
@@ -106,7 +106,7 @@ func (s *Service) loadEpisodes(records []*watchedRecord, q Query, years map[int]
 			}
 		}
 		if len(dates) == 0 && ep.Status == entity.FINISHED {
-			d := ep.CreatedAt.In(statsLocation)
+			d := q.in(ep.CreatedAt)
 			dates = append(dates, d)
 			firstPlay = &d
 		}

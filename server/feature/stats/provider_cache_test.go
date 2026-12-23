@@ -280,7 +280,7 @@ func TestProviderCacheInvalidFilesAndStableKeys(t *testing.T) {
 
 func TestPersistedMetadataStillUsesCurrentOwnerStatsAndReviewPrivacy(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "cache-owner", Password: "password"}
+	owner := entity.User{Username: "cache-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	c := entity.Content{TmdbID: 10, Title: "Film", Type: entity.MOVIE}
 	db.Create(&c)
@@ -309,7 +309,7 @@ func TestPersistedMetadataStillUsesCurrentOwnerStatsAndReviewPrivacy(t *testing.
 
 func TestRefreshMetadataFillsCacheUsedByStats(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "refresh-owner", Password: "password"}
+	owner := entity.User{Username: "refresh-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	movie := entity.Content{TmdbID: 10, Title: "Film", Type: entity.MOVIE}
 	show := entity.Content{TmdbID: 10, Title: "Show", Type: entity.SHOW}
@@ -344,7 +344,7 @@ func TestRefreshMetadataFillsCacheUsedByStats(t *testing.T) {
 
 func TestRefreshMetadataStopsWhenProviderIsUnavailable(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "offline-owner", Password: "password"}
+	owner := entity.User{Username: "offline-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	for i := range refreshMaxFailures + 5 {
 		c := entity.Content{TmdbID: 100 + i, Title: "Film", Type: entity.MOVIE}

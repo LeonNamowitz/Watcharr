@@ -68,7 +68,7 @@ func activityStatus(data string) entity.WatchedStatus {
 	return ""
 }
 
-func makeGameRecord(w entity.Watched, lifetime bool) *gameRecord {
+func makeGameRecord(w entity.Watched, q Query) *gameRecord {
 	g := w.Game
 	c := MediaCard{ID: g.IgdbID, Type: "game", Title: g.Name, CoverID: g.CoverID,
 		Rating: w.Rating, CommunityRating: g.Rating / 10, VoteCount: uint32(max(g.RatingCount, 0))}
@@ -79,7 +79,7 @@ func makeGameRecord(w entity.Watched, lifetime bool) *gameRecord {
 		c.Date = g.ReleaseDate.UTC().Format("2006-01-02")
 		c.ReleaseYear = g.ReleaseDate.UTC().Year()
 	}
-	if lifetime {
+	if q.Scope == ScopeLifetime {
 		c.PlaytimeHours = w.PlaytimeHours
 	}
 	r := &gameRecord{watched: w, card: c, categories: map[string][]string{
@@ -87,7 +87,7 @@ func makeGameRecord(w entity.Watched, lifetime bool) *gameRecord {
 	}}
 	progressDays := make(map[string]time.Time)
 	for _, a := range w.Activity {
-		d := effectiveDate(a.CreatedAt, a.CustomDate)
+		d := q.effectiveDate(a.CreatedAt, a.CustomDate)
 		status := activityStatus(a.Data)
 		statusEvent := isAddActivity(a.Type) || a.Type == entity.STATUS_CHANGED || a.Type == entity.STATUS_CHANGED_AUTO
 		if a.CountAsPlay {
@@ -104,7 +104,7 @@ func makeGameRecord(w entity.Watched, lifetime bool) *gameRecord {
 		}
 	}
 	if len(progressDays) == 0 && w.Status.IsValid() && w.Status != entity.PLANNED && !w.CreatedAt.IsZero() {
-		d := w.CreatedAt.In(statsLocation)
+		d := q.in(w.CreatedAt)
 		progressDays[d.Format("2006-01-02")] = d
 	}
 	for _, d := range progressDays {
@@ -132,23 +132,20 @@ func gameCompleted(r *gameRecord, q Query) bool {
 	return len(r.completions) > 0 || (q.Scope == ScopeLifetime && r.watched.Status == entity.FINISHED)
 }
 
-func (s *Service) getGameStats(userID uint, q Query) (StatsResponse, error) {
-	var owner entity.User
-	if err := s.db.Preload("Avatar").First(&owner, userID).Error; err != nil {
-		return StatsResponse{}, errors.New("failed to load stats owner")
-	}
+func (s *Service) getGameStats(owner entity.User, q Query) (StatsResponse, error) {
+	userID := owner.ID
 	var watched []entity.Watched
 	if err := s.db.Where("user_id = ? AND game_id IS NOT NULL", userID).Order("id ASC").
 		Preload("Game.Poster").Preload("Activity", "user_id = ?", userID).Find(&watched).Error; err != nil {
 		return StatsResponse{}, errors.New("failed to load games")
 	}
 	all, scoped, backlog, additions := []*gameRecord{}, []*gameRecord{}, []*gameRecord{}, []*gameRecord{}
-	years := map[int]bool{statsNow().Year(): true}
+	years := map[int]bool{q.now().Year(): true}
 	for _, w := range watched {
 		if w.Game == nil {
 			continue
 		}
-		r := makeGameRecord(w, q.Scope == ScopeLifetime)
+		r := makeGameRecord(w, q)
 		all = append(all, r)
 		for _, d := range append(append([]time.Time{}, r.progress...), r.backlogDates...) {
 			years[d.Year()] = true
@@ -191,7 +188,7 @@ func (s *Service) getGameStats(userID uint, q Query) (StatsResponse, error) {
 		clone.card.Plays = len(clone.completions)
 		scoped[i] = &clone
 	}
-	response := StatsResponse{SectionOrder: sectionOrderForOwner(owner, "game"), Scope: q.Scope, Year: q.Year, Media: "game", Owner: owner.GetSafe(), ReviewsVisible: !q.HideReviews,
+	response := StatsResponse{SectionOrder: sectionOrderForOwner(owner, "game"), Scope: q.Scope, Year: q.Year, TimeZone: q.location.String(), Media: "game", Owner: owner.GetSafe(), ReviewsVisible: !q.HideReviews,
 		Library: &library, Calendar: buildMediaCalendar(progress),
 		History: history, Posters: gameCards(scoped), Watchlist: gameBacklogPicks(backlog, userID, q),
 		Genres: gameBars(scoped, "genres"), Countries: []BarStat{}, Languages: []BarStat{}, Studios: []PersonStat{},
@@ -541,7 +538,7 @@ func gameActivity(records []*gameRecord, completions bool, q Query) ActivityStat
 	sort.Slice(result.Weeks, func(i, j int) bool { return result.Weeks[i].Start < result.Weeks[j].Start })
 	sort.Slice(result.Months, func(i, j int) bool { return result.Months[i].Month < result.Months[j].Month })
 	if q.Scope == ScopeYear {
-		result = fillActivity(result, nil, q.Year, statsNow())
+		result = fillActivity(result, nil, q.Year, q.now())
 	}
 	for i := range result.Weeks {
 		result.Weeks[i].Titles = []string{}

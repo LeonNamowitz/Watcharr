@@ -1,16 +1,14 @@
 import { RatingSystem } from "@/types";
 import type { RatingSettings } from "@/lib/rating/helpers";
 
-// Keep in sync with statsLocation in server/feature/stats/timezone.go.
-export const STATS_TIME_ZONE = "Europe/Berlin";
-
+/** Year in the viewer's time zone, only used until the stats are loaded. */
 export function currentStatsYear() {
-	return Number(
-		new Intl.DateTimeFormat("en", {
-			year: "numeric",
-			timeZone: STATS_TIME_ZONE,
-		}).format(new Date()),
-	);
+	return new Date().getFullYear();
+}
+
+/** The server leaves the time zone out of public stats. */
+export function statsTimeZoneLabel(timeZone?: string) {
+	return timeZone ? `${timeZone} time` : "the list owner's local time";
 }
 
 export type StatsUnit =

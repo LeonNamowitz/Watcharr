@@ -16,7 +16,7 @@ func libraryRecord(id uint, status entity.WatchedStatus, activities ...entity.Ac
 	r.watched.ID = id
 	for _, a := range activities {
 		if a.CountAsPlay {
-			r.plays = append(r.plays, effectiveDate(a.CreatedAt, a.CustomDate))
+			r.plays = append(r.plays, Query{}.effectiveDate(a.CreatedAt, a.CustomDate))
 		}
 	}
 	return r
@@ -56,7 +56,7 @@ func TestLibraryStatusActivityIsYearlyDistinctAndIndependentOfPlays(t *testing.T
 	if lifetime[entity.WATCHING] != 1 || lifetime[entity.DROPPED] != 0 || lifetime[entity.PLANNED] != 0 {
 		t.Fatalf("lifetime must use current saved status: %v", lifetime)
 	}
-	activities := sortedActivities(r.watched.Activity)
+	activities := sortedActivities(r.watched.Activity, Query{})
 	if activities[0].ID != 8 || activities[1].ID != 1 {
 		t.Fatalf("custom dates must determine event ordering: %#v", activities)
 	}
@@ -121,7 +121,7 @@ func TestLibraryWaitingExcludesMissingAndReversedHistory(t *testing.T) {
 
 func TestLibraryTVFirstEpisodeQualifiesAcrossYears(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "library-tv", Password: "password"}
+	owner := entity.User{Username: "library-tv", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -226,8 +226,8 @@ func TestCalendarRepeatsAndYearBoundariesMatchActivity(t *testing.T) {
 
 func TestLibraryPlanningOnlyYearUsesLocalDataAndOwnerScope(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "library-owner", Password: "password"}
-	other := entity.User{Username: "library-viewer", Password: "password"}
+	owner := entity.User{Username: "library-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
+	other := entity.User{Username: "library-viewer", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	for _, user := range []*entity.User{&owner, &other} {
 		if err := db.Create(user).Error; err != nil {
 			t.Fatal(err)

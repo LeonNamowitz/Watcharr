@@ -26,7 +26,7 @@ func recordsForHours(records []*watchedRecord, q Query) []*watchedRecord {
 		clone := *r
 		clone.plays = gameDatesInScope(r.plays, q)
 		if hasLegacyFinish(r) {
-			clone.plays = gameDatesInScope([]time.Time{r.watched.CreatedAt.In(statsLocation)}, q)
+			clone.plays = gameDatesInScope([]time.Time{q.in(r.watched.CreatedAt)}, q)
 		}
 		if len(clone.plays) > 0 {
 			result = append(result, &clone)

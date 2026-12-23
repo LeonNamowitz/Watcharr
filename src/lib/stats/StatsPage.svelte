@@ -13,7 +13,7 @@
 		currentStatsYear,
 		decimal,
 		meanRating,
-		STATS_TIME_ZONE,
+		statsTimeZoneLabel,
 	} from "./format";
 	import "./stats.css";
 	import StatsPosters from "./StatsPosters.svelte";
@@ -1688,8 +1688,9 @@
 					: data.media === "tv"
 						? "TV activity counts episode finishes; show statistics use recorded whole-show watches."
 						: "Based on recorded whole-title watches."} Past years use current saved
-				ratings{data.reviewsVisible ? " and reviews" : ""}. Dates use {STATS_TIME_ZONE}
-				time. {isGame
+				ratings{data.reviewsVisible ? " and reviews" : ""}. Dates use {statsTimeZoneLabel(
+					data.timeZone,
+				)}. {isGame
 					? lifetime
 						? "Game metadata from IGDB. Playtime shows current saved totals."
 						: "Game metadata from IGDB. Yearly recorded hours are current saved totals for games first completed in that year."

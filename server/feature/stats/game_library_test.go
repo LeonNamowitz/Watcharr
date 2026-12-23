@@ -13,7 +13,7 @@ import (
 
 func TestGameLibraryStatusAndFirstBacklogCompletion(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "game-library", Password: "password"}
+	owner := entity.User{Username: "game-library", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestGameLibraryStatusAndFirstBacklogCompletion(t *testing.T) {
 
 func TestGameLibraryCalendarTimeZoneAndCreatedDate(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "game-utc", Password: "password"}
+	owner := entity.User{Username: "game-utc", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	w := createStatsGame(t, db, owner.ID, 601, entity.FINISHED, 0, nil)
 	plan := entity.Activity{UserID: owner.ID, WatchedID: w.ID, Type: entity.ADDED_WATCHED, Data: `PLANNED`}

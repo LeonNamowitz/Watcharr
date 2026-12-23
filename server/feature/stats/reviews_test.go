@@ -53,8 +53,8 @@ func TestReviewLengthsMediaPeriodAndPrivacy(t *testing.T) {
 		t.Run(media, func(t *testing.T) {
 			db := testutil.SetupDB(t)
 			private := false
-			owner := entity.User{Username: "review-owner", Password: "password", UserSettings: entity.UserSettings{Private: &private, PrivateThoughts: &private}}
-			viewer := entity.User{Username: "review-viewer", Password: "password"}
+			owner := entity.User{Username: "review-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE"), Private: &private, PrivateThoughts: &private}}
+			viewer := entity.User{Username: "review-viewer", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 			for _, user := range []*entity.User{&owner, &viewer} {
 				if err := db.Create(user).Error; err != nil {
 					t.Fatal(err)

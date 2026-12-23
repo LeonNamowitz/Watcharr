@@ -48,7 +48,7 @@ func TestStatsLayoutNormalization(t *testing.T) {
 
 func TestStatsLayoutPersistenceAndOwnerScope(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owners := []entity.User{{Username: "layout-owner", Password: "password"}, {Username: "layout-viewer", Password: "password"}}
+	owners := []entity.User{{Username: "layout-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}, {Username: "layout-viewer", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}}
 	for i := range owners {
 		if err := db.Create(&owners[i]).Error; err != nil {
 			t.Fatal(err)

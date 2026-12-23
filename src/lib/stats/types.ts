@@ -54,6 +54,7 @@ export interface StatsResponse {
 	games?: StatsGames;
 	scope: "year" | "lifetime";
 	year?: number;
+	timeZone?: string;
 	media: StatsMedia;
 	owner: PublicUser;
 	reviewsVisible: boolean;

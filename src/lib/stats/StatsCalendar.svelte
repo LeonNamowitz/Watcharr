@@ -7,7 +7,7 @@
 		averageRating,
 		currentStatsYear,
 		meanRating,
-		STATS_TIME_ZONE,
+		statsTimeZoneLabel,
 		statsUnitLabel,
 	} from "./format";
 	import type { RatingSettings } from "@/lib/rating/helpers";
@@ -366,8 +366,9 @@
 				: "Recorded completions, including replays"
 			: data.media === "tv"
 				? "Completed episodes"
-				: "Recorded movie plays, including rewatches"}. Dates are in {STATS_TIME_ZONE}
-		time. Streaks are measured within the displayed year.
+				: "Recorded movie plays, including rewatches"}. Dates are in {statsTimeZoneLabel(
+			data.timeZone,
+		)}. Streaks are measured within the displayed year.
 	</p>
 </section>
 {#if hoveredDay}

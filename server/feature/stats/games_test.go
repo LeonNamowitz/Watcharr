@@ -67,7 +67,7 @@ func getGameStatsForTest(t *testing.T, s *Service, owner uint, q Query) StatsRes
 
 func TestYearGameHoursOnlyIncludeFirstCompletions(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "first-completion-owner", Password: "password"}
+	owner := entity.User{Username: "first-completion-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestYearGameHoursOnlyIncludeFirstCompletions(t *testing.T) {
 
 func TestGameStatsProgressCompletionsReplayAndHours(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "game-owner", Password: "password"}
+	owner := entity.User{Username: "game-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestGameProgressStatusesEffectiveDatesAndFallbacks(t *testing.T) {
 			a := entity.Activity{Type: entity.STATUS_CHANGED, Data: fmt.Sprintf(`{"status":%q}`, status), CustomDate: &custom}
 			a.CreatedAt = date("2025-05-01")
 			w.Activity = []entity.Activity{a}
-			r := makeGameRecord(w, false)
+			r := makeGameRecord(w, Query{})
 			if status == entity.PLANNED {
 				if len(r.progress) != 0 || len(r.backlogDates) != 1 {
 					t.Fatal("planned status counted as play")
@@ -204,14 +204,14 @@ func TestGameProgressStatusesEffectiveDatesAndFallbacks(t *testing.T) {
 	}
 	w := entity.Watched{Status: entity.DROPPED, Game: &entity.Game{IgdbID: 1, Name: "Legacy"}}
 	w.CreatedAt = date("2020-01-01")
-	if r := makeGameRecord(w, false); len(r.progress) != 1 || r.progress[0].Year() != 2020 {
+	if r := makeGameRecord(w, Query{}); len(r.progress) != 1 || r.progress[0].Year() != 2020 {
 		t.Fatal("legacy creation fallback missing")
 	}
 	for _, kind := range []entity.ActivityType{entity.ADDED_WATCHED, entity.IMPORTED_WATCHED, entity.IMPORTED_ADDED_WATCHED, entity.STATUS_CHANGED_AUTO} {
 		a := entity.Activity{Type: kind, Data: `"WATCHING"`}
 		a.CreatedAt = date("2024-01-01")
 		w.Activity = []entity.Activity{a}
-		if r := makeGameRecord(w, false); len(r.progress) != 1 || r.progress[0].Year() != 2024 {
+		if r := makeGameRecord(w, Query{}); len(r.progress) != 1 || r.progress[0].Year() != 2024 {
 			t.Fatalf("non-planned %s not counted", kind)
 		}
 	}
@@ -253,7 +253,7 @@ func TestGamePlaytimeBucketsAndEmptyLibrary(t *testing.T) {
 		t.Fatal("empty hours must be finite")
 	}
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "empty-games", Password: "password"}
+	owner := entity.User{Username: "empty-games", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	data := getGameStatsForTest(t, NewService(db, nil), owner.ID, Query{Scope: ScopeLifetime})
 	if data.Metadata.Partial || data.Summary.Titles != 0 || data.Games.Playtime == nil {
@@ -263,7 +263,7 @@ func TestGamePlaytimeBucketsAndEmptyLibrary(t *testing.T) {
 
 func TestGameMetadataFallbackDeduplicationAndReadOnly(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "game-metadata", Password: "password"}
+	owner := entity.User{Username: "game-metadata", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	one := createStatsGame(t, db, owner.ID, 1, entity.WATCHING, 9, nil)
 	createStatsGame(t, db, owner.ID, 2, entity.HOLD, 0, nil)
@@ -297,8 +297,8 @@ func TestGameMetadataFallbackDeduplicationAndReadOnly(t *testing.T) {
 func TestPublicGameStatsPrivacyOwnerIsolationAndHiddenReviews(t *testing.T) {
 	db := testutil.SetupDB(t)
 	private, thoughts := false, true
-	owner := entity.User{Username: "shared-games", Password: "password", UserSettings: entity.UserSettings{Private: &private, PrivateThoughts: &thoughts}}
-	viewer := entity.User{Username: "viewer-games", Password: "password"}
+	owner := entity.User{Username: "shared-games", Password: "password", UserSettings: entity.UserSettings{Country: country("DE"), Private: &private, PrivateThoughts: &thoughts}}
+	viewer := entity.User{Username: "viewer-games", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	db.Create(&viewer)
 	w := createStatsGame(t, db, owner.ID, 41, entity.WATCHING, 9, nil)
@@ -382,7 +382,7 @@ func TestGameBacklogPicksStableAndExcludeStartedPlannedGames(t *testing.T) {
 		t.Fatal("backlog picks must be stable and capped")
 	}
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "planned-again", Password: "password"}
+	owner := entity.User{Username: "planned-again", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	w := createStatsGame(t, db, owner.ID, 77, entity.PLANNED, 8, nil)
 	addGameStatsActivity(t, db, w, entity.STATUS_CHANGED, `"WATCHING"`, "2024-01-01", false)

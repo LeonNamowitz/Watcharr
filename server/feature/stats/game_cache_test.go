@@ -69,7 +69,7 @@ func TestCachedIGDBServesOldGamesWhileRefreshing(t *testing.T) {
 
 func TestRefreshMetadataFillsGameCacheUsedByStats(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "refresh-games", Password: "password"}
+	owner := entity.User{Username: "refresh-games", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	createStatsGame(t, db, owner.ID, 1, entity.FINISHED, 9, nil)
 	db.Create(&entity.Game{IgdbID: 2, Name: "Unlisted"})

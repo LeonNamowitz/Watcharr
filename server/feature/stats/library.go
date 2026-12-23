@@ -55,10 +55,10 @@ func topLevelStatus(a entity.Activity) entity.WatchedStatus {
 	return activityStatus(a.Data)
 }
 
-func sortedActivities(events []entity.Activity) []entity.Activity {
+func sortedActivities(events []entity.Activity, q Query) []entity.Activity {
 	activities := append([]entity.Activity(nil), events...)
 	sort.SliceStable(activities, func(i, j int) bool {
-		a, b := effectiveDate(activities[i].CreatedAt, activities[i].CustomDate), effectiveDate(activities[j].CreatedAt, activities[j].CustomDate)
+		a, b := q.effectiveDate(activities[i].CreatedAt, activities[i].CustomDate), q.effectiveDate(activities[j].CreatedAt, activities[j].CustomDate)
 		if a.Equal(b) {
 			return activities[i].ID < activities[j].ID
 		}
@@ -132,8 +132,8 @@ func buildMediaLibrary(records []savedMediaRecord, q Query) LibraryStats {
 		statuses := map[entity.WatchedStatus]bool{}
 		var plan, firstWatch *time.Time
 		var planID, watchID uint
-		for _, a := range sortedActivities(record.watched.Activity) {
-			d := effectiveDate(a.CreatedAt, a.CustomDate)
+		for _, a := range sortedActivities(record.watched.Activity, q) {
+			d := q.effectiveDate(a.CreatedAt, a.CustomDate)
 			status := topLevelStatus(a)
 			if status != "" && inScope(d) {
 				statuses[status] = true

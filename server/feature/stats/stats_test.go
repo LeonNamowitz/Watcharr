@@ -69,7 +69,7 @@ func TestGetStatsUsesEffectiveDatesAndSeparatesRewatches(t *testing.T) {
 	owner := entity.User{
 		Username:     "owner",
 		Password:     "password",
-		UserSettings: entity.UserSettings{Private: &private},
+		UserSettings: entity.UserSettings{Country: country("DE"), Private: &private},
 	}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestGetStatsUsesEffectiveDatesAndSeparatesRewatches(t *testing.T) {
 
 func TestTVStatsCountOnlyWholeShowPlays(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "episode-owner", Password: "password"}
+	owner := entity.User{Username: "episode-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestTVStatsCountOnlyWholeShowPlays(t *testing.T) {
 
 func TestStatsMetadataFailureKeepsLocalResults(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "partial-owner", Password: "password"}
+	owner := entity.User{Username: "partial-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestPublicStatsIsOwnerScopedAndAnonymous(t *testing.T) {
 	owner := entity.User{
 		Username:     "owner",
 		Password:     "password",
-		UserSettings: entity.UserSettings{Private: &private},
+		UserSettings: entity.UserSettings{Country: country("DE"), Private: &private},
 	}
 	if err := db.Create(&owner).Error; err != nil {
 		t.Fatal(err)
@@ -315,6 +315,9 @@ func TestPublicStatsIsOwnerScopedAndAnonymous(t *testing.T) {
 	}
 	if response.Library == nil || statusCounts(*response.Library)[entity.FINISHED] != 1 || len(response.Calendar) != 1 {
 		t.Fatalf("public insights must describe the owner: %#v", response)
+	}
+	if response.TimeZone != "" {
+		t.Fatalf("public stats must not reveal the owner's country: %s", response.TimeZone)
 	}
 	if response.Summary.Titles != 1 || response.Summary.Plays != 1 {
 		t.Fatalf("public summary = %#v", response.Summary)
@@ -353,7 +356,7 @@ func dateTime(value string) *time.Time {
 
 func TestWatchlistTransitionsAndHistoryUseDistinctTitles(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "history", Password: "password"}
+	owner := entity.User{Username: "history", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	c := entity.Content{TmdbID: 701, Title: "History Film", Type: entity.MOVIE}
 	db.Create(&c)
@@ -408,12 +411,13 @@ func TestWatchlistTransitionsAndHistoryUseDistinctTitles(t *testing.T) {
 
 func TestEffectiveDateUsesStatsTimeZoneAndFullCalendar(t *testing.T) {
 	// Berlin is one hour ahead of UTC in winter and two in summer.
+	q := Query{location: ownerLocation(entity.User{UserSettings: entity.UserSettings{Country: country("DE")}})}
 	created, _ := time.Parse(time.RFC3339, "2024-12-31T23:30:00Z")
-	if effectiveDate(created, nil).Year() != 2025 {
+	if q.effectiveDate(created, nil).Year() != 2025 {
 		t.Fatal("the last hour of the year in UTC is already the next year")
 	}
 	custom, _ := time.Parse(time.RFC3339, "2024-07-01T22:30:00Z")
-	if got := effectiveDate(created, &custom).Format("2006-01-02"); got != "2024-07-02" {
+	if got := q.effectiveDate(created, &custom).Format("2006-01-02"); got != "2024-07-02" {
 		t.Fatalf("custom date takes precedence and is converted: %s", got)
 	}
 	data := fillActivity(ActivityStats{}, nil, 2024, date("2025-01-01"))
@@ -437,7 +441,7 @@ func TestPublicPrivacyValidationBeforeMetadata(t *testing.T) {
 	db := testutil.SetupDB(t)
 	private := true
 	hidden := true
-	owner := entity.User{Username: "private-owner", Password: "password", UserSettings: entity.UserSettings{Private: &private, PrivateThoughts: &hidden}}
+	owner := entity.User{Username: "private-owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE"), Private: &private, PrivateThoughts: &hidden}}
 	db.Create(&owner)
 	c := entity.Content{TmdbID: 800, Title: "Owner only", Type: entity.MOVIE}
 	db.Create(&c)
@@ -508,7 +512,7 @@ func TestMetadataRankingsDeduplicateCredits(t *testing.T) {
 
 func TestAuthenticatedStatsAndPublicViewerKeepOwnerScope(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owners := []entity.User{{Username: "owner", Password: "password"}, {Username: "viewer", Password: "password"}}
+	owners := []entity.User{{Username: "owner", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}, {Username: "viewer", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}}
 	for i := range owners {
 		if err := db.Create(&owners[i]).Error; err != nil {
 			t.Fatal(err)
@@ -601,7 +605,7 @@ func (p *successfulTMDB) ShowDetails(tmdb.ShowDetailsOptions) (tmdb.ShowDetails,
 
 func TestMetadataEnrichmentIsBoundedAndReadOnly(t *testing.T) {
 	db := testutil.SetupDB(t)
-	owner := entity.User{Username: "enrichment", Password: "password"}
+	owner := entity.User{Username: "enrichment", Password: "password", UserSettings: entity.UserSettings{Country: country("DE")}}
 	db.Create(&owner)
 	for i := 0; i < 20; i++ {
 		c := entity.Content{TmdbID: 10000 + i, Title: strconv.Itoa(i), Type: entity.MOVIE}
