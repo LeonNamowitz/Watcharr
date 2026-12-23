@@ -191,6 +191,16 @@
 							>
 								<Icon i="star" wh={14} /> Rating Helper
 							</a>
+							{#if movie.ids?.imdb}
+								<a
+									class="btn"
+									href={`https://www.imdb.com/title/${movie.ids.imdb}/technical/`}
+									rel="external noreferrer"
+									target="_blank"
+								>
+									<Icon i="imdb" wh={14} /> Tech Specs
+								</a>
+							{/if}
 							{#if movie.watched}
 								<div class="other-side">
 									<AddToTagButton watchedItem={movie.watched} />

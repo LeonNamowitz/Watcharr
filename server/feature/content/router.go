@@ -218,7 +218,7 @@ func (r *Router) GetPublicMovieDetails(c *gin.Context) {
 		ID:      c.Param("mediaId"),
 		Country: c.MustGet("userCountry").(string),
 		Params: map[string]string{
-			"append_to_response": "videos,watch/providers,similar",
+			"append_to_response": "videos,watch/providers,similar,external_ids",
 		},
 	})
 	if err != nil {
@@ -287,7 +287,7 @@ func (r *Router) GetMovieDetails(c *gin.Context) {
 		ID:      c.Param("id"),
 		Country: c.MustGet("userCountry").(string),
 		Params: map[string]string{
-			"append_to_response": "videos,watch/providers,similar",
+			"append_to_response": "videos,watch/providers,similar,external_ids",
 		},
 	})
 	if err != nil {

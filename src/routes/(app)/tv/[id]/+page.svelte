@@ -196,6 +196,16 @@
 							>
 								<Icon i="star" wh={14} /> Rating Helper
 							</a>
+							{#if show.ids?.imdb}
+								<a
+									class="btn"
+									href={`https://www.imdb.com/title/${show.ids.imdb}/technical/`}
+									rel="external noreferrer"
+									target="_blank"
+								>
+									<Icon i="imdb" wh={14} /> Tech Specs
+								</a>
+							{/if}
 							{#if jellyfinUrl}
 								<a
 									class="btn"

@@ -199,6 +199,16 @@
 
 						<div class="btns">
 							<ViewTrailerButton videos={media.videos} />
+							{#if media.ids?.imdb}
+								<a
+									class="btn tech-specs"
+									href={`https://www.imdb.com/title/${media.ids.imdb}/technical/`}
+									rel="external noreferrer"
+									target="_blank"
+								>
+									<Icon i="imdb" wh={14} /> Tech Specs
+								</a>
+							{/if}
 							<a
 								class="btn back-to-list"
 								href={resolve(`/lists/${ownerId}/${ownerName}`)}
@@ -342,9 +352,15 @@
 		}
 	}
 
-	.back-to-list {
+	.back-to-list,
+	.tech-specs {
 		width: max-content;
 		font-size: 14px;
+	}
+
+	.tech-specs {
+		gap: 6px;
+		white-space: nowrap;
 	}
 
 	.not-on-list {
